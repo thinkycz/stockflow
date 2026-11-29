@@ -64,34 +64,23 @@ onMounted(async () => {
                 class="voucher"
                 data-testid="gift-voucher-print-item"
             >
-                <svg
-                    class="voucher-botanical"
-                    viewBox="0 0 120 150"
-                    fill="none"
-                    aria-hidden="true"
-                >
-                    <path
-                        d="M26 145C28 94 51 52 96 10M43 93C16 91 10 73 11 60C36 59 48 73 43 93ZM59 64C57 40 67 27 83 25C89 43 77 59 59 64Z"
-                    />
-                    <path
-                        d="M32 122C49 101 67 96 83 102C76 122 56 130 32 122ZM76 43C91 28 105 29 115 34C105 50 90 53 76 43"
-                    />
-                </svg>
                 <div class="voucher-copy">
-                    <header class="voucher-brand">
+                    <header class="voucher-heading">
+                        <div>
+                            <h1 class="voucher-title">
+                                {{ t('gift_vouchers.print.eyebrow') }}
+                            </h1>
+                            <div class="voucher-value">
+                                {{ formatMoney(voucher.amount) }}
+                            </div>
+                        </div>
                         <img
                             :src="teachaLogo"
-                            alt="teacha"
+                            alt="Teacha"
                             class="voucher-logo"
                         />
-                        <h1 class="voucher-title">
-                            {{ t('gift_vouchers.print.eyebrow') }}
-                        </h1>
                     </header>
 
-                    <div class="voucher-value">
-                        {{ formatMoney(voucher.amount) }}
-                    </div>
                     <p class="voucher-message">
                         {{
                             batch.brand_message ||
@@ -189,61 +178,48 @@ onMounted(async () => {
     pointer-events: none;
 }
 
-.voucher-botanical {
-    position: absolute;
-    top: 6mm;
-    right: 50mm;
-    width: 18mm;
-    height: 24mm;
-    stroke: #a3b393;
-    stroke-width: 1.3;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
 .voucher-copy {
     display: flex;
     min-width: 0;
     min-height: 0;
     flex-direction: column;
-    padding: 8mm 7mm 3mm 10mm;
+    padding: 9mm 7mm 4mm 10mm;
 }
 
-.voucher-brand {
-    display: flex;
-    align-items: center;
-    gap: 4mm;
-    padding-right: 16mm;
+.voucher-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20mm;
+    align-items: start;
+    gap: 6mm;
 }
 
 .voucher-logo {
-    flex: none;
-    width: 15mm;
-    height: 15mm;
+    width: 20mm;
+    height: 20mm;
     object-fit: contain;
 }
 
 .voucher-title {
     margin: 0;
     font-family: Georgia, 'Times New Roman', serif;
-    font-size: 6mm;
+    font-size: 7mm;
     font-weight: 400;
     line-height: 1.1;
 }
 
 .voucher-value {
-    margin-top: 4mm;
-    font-size: 9mm;
+    margin-top: 2mm;
+    font-size: 10mm;
     font-weight: 700;
     line-height: 1.1;
     letter-spacing: -0.04em;
 }
 
 .voucher-message {
-    margin: 2mm 0 0;
+    margin: 2.5mm 0 0;
     color: #46523e;
     font-size: 2.8mm;
-    line-height: 1.45;
+    line-height: 1.35;
     overflow-wrap: anywhere;
     white-space: pre-line;
 }
@@ -279,9 +255,9 @@ onMounted(async () => {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    margin-block: 8mm 3mm;
+    margin-block: 9mm 4mm;
     border-left: 0.25mm solid #bdc7b2;
-    padding: 5mm 6mm 5mm 4mm;
+    padding: 0 6mm 0 4mm;
 }
 
 .voucher-qr {
@@ -333,6 +309,10 @@ onMounted(async () => {
 }
 .voucher-terms {
     margin: 1mm 0 0;
+}
+
+.voucher-branches li {
+    min-width: 0;
 }
 
 @media screen {

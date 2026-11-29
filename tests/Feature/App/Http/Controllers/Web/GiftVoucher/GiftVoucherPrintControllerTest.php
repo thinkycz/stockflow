@@ -12,14 +12,20 @@ use Thinkycz\LaravelCore\Support\Typer;
 \test('administrator prints active vouchers in explicit three-up sheets', function (): void {
     [$admin] = \createIsolatedUserWithWarehouse();
     $setting = GiftVoucherSetting::factory()->create(['user_id' => $admin->getKey(), 'public_name' => 'Coffee Lab']);
-    $batch = (new GiftVoucherService())->issue($admin, $setting, 4, '750.00', null);
+    $batch = (new GiftVoucherService())->issue($admin, $setting, 6, '750.00', null);
 
     $this->be($admin, 'users')->get('/gift-voucher-batches/' . $batch->getKey() . '/print', $this->inertiaHeaders())
         ->assertOk()
         ->assertJsonPath('component', 'gift-vouchers/Print')
         ->assertJsonCount(2, 'props.sheets')
         ->assertJsonCount(3, 'props.sheets.0')
-        ->assertJsonCount(1, 'props.sheets.1');
+        ->assertJsonCount(3, 'props.sheets.1');
+
+    // Emulate a batch issued before the quantity restriction.
+    $batch->giftVouchers()->orderByDesc('id')->limit(2)->delete();
+    $batch->update(['quantity' => 4]);
+    $this->get('/gift-voucher-batches/' . $batch->getKey() . '/print', $this->inertiaHeaders())
+        ->assertOk()->assertJsonCount(3, 'props.sheets.0')->assertJsonCount(1, 'props.sheets.1');
 
     $voucher = Typer::assertInstance($batch->giftVouchers()->first(), GiftVoucher::class);
     $this->be($admin, 'users')->get('/gift-vouchers/' . $voucher->getKey() . '/print', $this->inertiaHeaders())
@@ -31,7 +37,7 @@ use Thinkycz\LaravelCore\Support\Typer;
     [$admin] = \createIsolatedUserWithWarehouse();
     [$other] = \createIsolatedUserWithWarehouse();
     $setting = GiftVoucherSetting::factory()->create(['user_id' => $admin->getKey()]);
-    $batch = (new GiftVoucherService())->issue($admin, $setting, 1, '750.00', null);
+    $batch = (new GiftVoucherService())->issue($admin, $setting, 3, '750.00', null);
     $branch = Store::factory()->create([
         'user_id' => $admin->getKey(),
         'name' => 'Teacha Centrum',

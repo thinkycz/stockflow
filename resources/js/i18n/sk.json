@@ -1979,10 +1979,23 @@
         "batch_number": "Dávka #{id}",
         "batch_count": "{count} poukazov",
         "tabs": {
+            "archive": "Archív",
             "redeem": "Uplatniť",
             "overview": "Prehľad",
             "issue": "Vydať",
             "settings": "Nastavenia"
+        },
+        "archive": {
+            "title": "Archív dávok",
+            "empty": "Žiadne archivované dávky v tomto výbere",
+            "archived_at": "Archivované {date}",
+            "history": "História",
+            "events": {
+                "issued": "Vydanie",
+                "redeemed": "Uplatnenie",
+                "voided": "Zneplatnenie",
+                "redemption_reversed": "Storno uplatnenia"
+            }
         },
         "status": {
             "active": "Aktívny",
@@ -2011,6 +2024,8 @@
             "actions": "Akcie"
         },
         "actions": {
+            "archive_batch": "Archivovať dávku",
+            "archive_batch_help": "Archivovaním dávky #{id} natrvalo zneplatníte všetky jej aktívne poukazy. História zostane dostupná v archíve.",
             "print": "Vytlačiť poukaz",
             "print_active": "Vytlačiť aktívne",
             "void": "Zneplatniť",
@@ -2026,6 +2041,7 @@
             "title": "Vydať novú dávku",
             "description": "Všetky poukazy v dávke majú rovnakú hodnotu a platnosť.",
             "branding_required": "Najskôr uložte zákaznícky názov v nastaveniach.",
+            "quantity_help": "Na jeden list A4 sa zmestia tri poukazy. Zadajte násobok troch od 3 do 99.",
             "quantity": "Počet poukazov",
             "amount": "Hodnota jedného poukazu",
             "expires_on": "Platnosť do (voliteľné)",

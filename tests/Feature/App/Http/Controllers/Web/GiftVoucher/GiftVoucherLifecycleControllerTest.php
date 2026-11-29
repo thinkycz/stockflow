@@ -13,7 +13,7 @@ use Thinkycz\LaravelCore\Support\Typer;
     [$admin] = \createIsolatedUserWithWarehouse();
     $store = Store::factory()->create(['user_id' => $admin->getKey(), 'is_warehouse' => false]);
     $setting = GiftVoucherSetting::factory()->create(['user_id' => $admin->getKey()]);
-    $batch = (new GiftVoucherService())->issue($admin, $setting, 2, '100.00', null);
+    $batch = (new GiftVoucherService())->issue($admin, $setting, 3, '100.00', null);
     $vouchers = $batch->giftVouchers()->get();
     $voided = Typer::assertInstance($vouchers->first(), GiftVoucher::class);
     $redeemed = Typer::assertInstance($vouchers->last(), GiftVoucher::class);

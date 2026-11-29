@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import {
+    Archive,
     Ban,
     Plus,
     Printer,
@@ -15,6 +16,7 @@ import Card from '@/components/ui/Card.vue';
 import DataTable from '@/components/ui/DataTable.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
+import Pagination from '@/components/ui/Pagination.vue';
 import Select from '@/components/ui/Select.vue';
 import FilterField from '@/components/ui/FilterField.vue';
 import SearchFilter from '@/components/ui/SearchFilter.vue';
@@ -36,20 +38,51 @@ const {
     statusOptions,
     applyFilters,
     openPrint,
+    archiveBatch,
+    archivingBatch,
     voidVoucher,
     reverseVoucher,
     statusVariant,
 } = useVoucherList(props);
 </script>
 <template>
-    <AppLayout :title="t('gift_vouchers.title')">
+    <AppLayout
+        :title="
+            t(archived ? 'gift_vouchers.archive.title' : 'gift_vouchers.title')
+        "
+    >
         <div class="flex flex-col gap-6">
             <PageHeader
-                :title="t('gift_vouchers.title')"
-                :subtitle="t('gift_vouchers.subtitle')"
+                :title="
+                    t(
+                        archived
+                            ? 'gift_vouchers.archive.title'
+                            : 'gift_vouchers.title',
+                    )
+                "
+                :subtitle="archived ? undefined : t('gift_vouchers.subtitle')"
             >
                 <template #actions>
                     <div class="flex flex-wrap items-center gap-2">
+                        <Link
+                            :href="
+                                route(
+                                    'gift-vouchers.index',
+                                    archived ? {} : { archived: 1 },
+                                )
+                            "
+                        >
+                            <Button variant="secondary">
+                                <Archive :size="14" />
+                                {{
+                                    t(
+                                        archived
+                                            ? 'gift_vouchers.back_to_overview'
+                                            : 'gift_vouchers.tabs.archive',
+                                    )
+                                }}
+                            </Button>
+                        </Link>
                         <Link :href="route('gift-vouchers.redeem-page')">
                             <Button variant="secondary">
                                 <TicketCheck :size="14" />{{
@@ -107,8 +140,18 @@ const {
 
                 <EmptyState
                     v-if="batches.length === 0"
-                    :title="t('gift_vouchers.empty.title')"
-                    :description="t('gift_vouchers.empty.description')"
+                    :title="
+                        t(
+                            archived
+                                ? 'gift_vouchers.archive.empty'
+                                : 'gift_vouchers.empty.title',
+                        )
+                    "
+                    :description="
+                        archived
+                            ? undefined
+                            : t('gift_vouchers.empty.description')
+                    "
                 />
 
                 <Card
@@ -164,22 +207,42 @@ const {
                                     {{ batch.counts[statusName] }}
                                 </Badge>
                             </div>
+                            <p
+                                v-if="batch.archived_at"
+                                class="mt-2 text-xs text-on-surface-variant"
+                            >
+                                {{
+                                    t('gift_vouchers.archive.archived_at', {
+                                        date: formatDateTime(batch.archived_at),
+                                    })
+                                }}
+                            </p>
                         </div>
-                        <Button
-                            v-if="batch.counts.active > 0"
-                            variant="secondary"
-                            @click="
-                                openPrint(
-                                    route(
-                                        'gift-voucher-batches.print',
-                                        batch.id,
-                                    ),
-                                )
-                            "
-                        >
-                            <Printer :size="15" />
-                            {{ t('gift_vouchers.actions.print_active') }}
-                        </Button>
+                        <div v-if="!archived" class="flex flex-wrap gap-2">
+                            <Button
+                                v-if="batch.counts.active > 0"
+                                variant="secondary"
+                                @click="
+                                    openPrint(
+                                        route(
+                                            'gift-voucher-batches.print',
+                                            batch.id,
+                                        ),
+                                    )
+                                "
+                            >
+                                <Printer :size="15" />
+                                {{ t('gift_vouchers.actions.print_active') }}
+                            </Button>
+                            <Button
+                                variant="secondary"
+                                :disabled="archivingBatch !== null"
+                                @click="archiveBatch(batch)"
+                            >
+                                <Archive :size="15" />
+                                {{ t('gift_vouchers.actions.archive_batch') }}
+                            </Button>
+                        </div>
                     </div>
 
                     <DataTable v-if="batch.vouchers.length" density="compact">
@@ -191,7 +254,13 @@ const {
                                     {{ t('gift_vouchers.columns.redeemed_at') }}
                                 </th>
                                 <th class="w-0">
-                                    {{ t('gift_vouchers.columns.actions') }}
+                                    {{
+                                        t(
+                                            archived
+                                                ? 'gift_vouchers.archive.history'
+                                                : 'gift_vouchers.columns.actions',
+                                        )
+                                    }}
                                 </th>
                             </tr>
                         </thead>
@@ -237,10 +306,45 @@ const {
                                 </td>
                                 <td
                                     :data-label="
-                                        t('gift_vouchers.columns.actions')
+                                        t(
+                                            archived
+                                                ? 'gift_vouchers.archive.history'
+                                                : 'gift_vouchers.columns.actions',
+                                        )
                                     "
                                 >
-                                    <div class="flex items-center gap-1">
+                                    <details v-if="archived">
+                                        <summary class="cursor-pointer">
+                                            {{
+                                                t(
+                                                    'gift_vouchers.archive.history',
+                                                )
+                                            }}
+                                        </summary>
+                                        <ul class="mt-2 space-y-1">
+                                            <li
+                                                v-for="event in voucher.events"
+                                                :key="event.id"
+                                            >
+                                                {{
+                                                    t(
+                                                        'gift_vouchers.archive.events.' +
+                                                            event.type,
+                                                    )
+                                                }}
+                                                ·
+                                                {{
+                                                    formatDateTime(
+                                                        event.created_at,
+                                                    )
+                                                }}
+                                                <span v-if="event.reason">
+                                                    · {{ event.reason }}</span
+                                                >
+                                            </li>
+                                        </ul>
+                                    </details>
+                                    <div v-else class="flex items-center gap-1">
                                         <Button
                                             v-if="voucher.status === 'active'"
                                             variant="ghost"
@@ -289,6 +393,18 @@ const {
                         </tbody>
                     </DataTable>
                 </Card>
+                <Pagination
+                    :current-page="batch_pagination.current_page"
+                    :last-page="batch_pagination.last_page"
+                    :total="batch_pagination.total"
+                    :per-page="batch_pagination.per_page"
+                    :base-url="route('gift-vouchers.index')"
+                    :query-params="{
+                        archived: archived ? 1 : undefined,
+                        search: filters.search ?? undefined,
+                        status: filters.status ?? undefined,
+                    }"
+                />
             </section>
         </div>
     </AppLayout>

@@ -249,6 +249,7 @@ Resolver::resolveRouteRegistrar()
         $router->get('gift-voucher-batches/create', [GiftVoucherIndexController::class, 'create'])->name('gift-voucher-batches.create');
         $router->get('gift-voucher-settings', [GiftVoucherIndexController::class, 'settings'])->name('gift-voucher-settings.edit');
         $router->post('gift-voucher-batches', [GiftVoucherBatchController::class, 'store'])->name('gift-voucher-batches.store');
+        $router->post('gift-voucher-batches/{batch}/archive', [GiftVoucherBatchController::class, 'archive'])->whereNumber('batch')->name('gift-voucher-batches.archive');
         $router->get('gift-voucher-batches/{batch}/print', [GiftVoucherPrintController::class, 'batch'])->whereNumber('batch')->name('gift-voucher-batches.print');
         $router->get('gift-vouchers/{voucher}/print', [GiftVoucherPrintController::class, 'voucher'])->whereNumber('voucher')->name('gift-vouchers.print');
         $router->post('gift-vouchers/{voucher}/void', [GiftVoucherLifecycleController::class, 'void'])->whereNumber('voucher')->name('gift-vouchers.void');

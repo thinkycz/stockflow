@@ -15,6 +15,7 @@ use App\Models\Store;
 use App\Models\User;
 use App\Support\ActiveStoreResolver;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -87,6 +88,8 @@ class GiftVoucherIndexController
         $setting = $actor->isAdmin() && \in_array($page, ['Create', 'Settings'], true)
             ? GiftVoucherSetting::query()->where('user_id', $owner->getKey())->first()
             : null;
+        $archive = $request->boolean('archived');
+        $overview = $actor->isAdmin() && $page === 'Index' ? $this->batches($request, $owner, $archive) : [];
 
         return Inertia::render('gift-vouchers/' . $page, [
             'is_admin' => $actor->isAdmin(),
@@ -97,7 +100,9 @@ class GiftVoucherIndexController
                 'message' => $setting->getMessage(),
                 'logo' => (new GiftVoucherBrandingService())->dataUri($setting->getLogoPath(), $setting->getLogoMime()),
             ] : null,
-            'batches' => $actor->isAdmin() && $page === 'Index' ? $this->batches($request, $owner) : [],
+            'batches' => $overview['batches'] ?? [],
+            'batch_pagination' => $overview['pagination'] ?? null,
+            'archived' => $archive,
             'filters' => [
                 'status' => Typer::parseNullableString($request->query('status')),
                 'search' => Typer::parseNullableString($request->query('search')),
@@ -152,21 +157,44 @@ class GiftVoucherIndexController
     /**
      * Build the latest admin-visible batches and voucher rows.
      *
-     * @return list<array<string, mixed>>
+     * @return array{batches: list<array<string, mixed>>, pagination: array{current_page: int, last_page: int, total: int, per_page: int}}
      */
-    private function batches(Request $request, User $owner): array
+    private function batches(Request $request, User $owner, bool $archived): array
     {
-        $query = GiftVoucherBatch::query()->with(['giftVouchers.giftVoucherEvents']);
+        $query = GiftVoucherBatch::query()->with(['giftVouchers.giftVoucherEvents', 'giftVouchers.giftVoucherBatch']);
         GiftVoucherBatch::scopeForUser($query, $owner);
-        $batches = $query->latest('id')->limit(self::TAKE)->get();
+        if ($archived) {
+            $query->whereNotNull('archived_at');
+        } else {
+            $query->whereNull('archived_at');
+        }
+
         $status = Typer::parseNullableString($request->query('status'));
+        $status = $status === '' ? null : $status;
         $search = Typer::parseNullableString($request->query('search'));
         $searchHash = $search === null || $search === '' ? null : GiftVoucherService::hashCode($search);
+        $now = CarbonImmutable::now();
+        if ($status === GiftVoucherStatusEnum::Expired->value) {
+            $query->where('expires_at', '<', $now);
+        } elseif ($status === GiftVoucherStatusEnum::Active->value) {
+            $query->where(static fn(Builder $batches): Builder => $batches->whereNull('expires_at')->orWhere('expires_at', '>=', $now));
+        }
+        if ($status !== null || $searchHash !== null) {
+            $query->whereHas('giftVouchers', static function (Builder $vouchers) use ($status, $searchHash): void {
+                if ($status !== null) {
+                    $vouchers->where('status', $status === GiftVoucherStatusEnum::Expired->value ? GiftVoucherStatusEnum::Active->value : $status);
+                }
+                if ($searchHash !== null) {
+                    $vouchers->where('code_hash', $searchHash);
+                }
+            });
+        }
+        $page = $query->latest('id')->paginate(self::TAKE);
 
-        return \array_values($batches->map(function (GiftVoucherBatch $batch) use ($status, $searchHash): array {
+        $batches = $page->getCollection()->map(static function (GiftVoucherBatch $batch) use ($status, $searchHash): array {
             $vouchers = $batch->getGiftVouchers()
                 ->filter(static function (GiftVoucher $voucher) use ($status, $searchHash): bool {
-                    return ($status === null || $status === '' || $status === $voucher->getEffectiveStatus()->value) &&
+                    return ($status === null || $status === $voucher->getEffectiveStatus()->value) &&
                         ($searchHash === null || $searchHash === $voucher->getAttribute('code_hash'));
                 })
                 ->map(static fn(GiftVoucher $voucher): array => [
@@ -175,7 +203,8 @@ class GiftVoucherIndexController
                     'status' => $voucher->getEffectiveStatus()->value,
                     'redeemed_at' => $voucher->getRedeemedAt()?->toJSON(),
                     'redeemed_store_id' => $voucher->getRedeemedStoreId(),
-                    'events' => $voucher->getGiftVoucherEvents()->map(static fn(GiftVoucherEvent $event): array => [
+                    'events' => $voucher->getGiftVoucherEvents()->sortBy(static fn(GiftVoucherEvent $event): int => $event->getKey())->map(static fn(GiftVoucherEvent $event): array => [
+                        'id' => $event->getKey(),
                         'type' => $event->getType()->value,
                         'reason' => $event->getReason(),
                         'created_at' => $event->getCreatedAt()->toJSON(),
@@ -199,9 +228,20 @@ class GiftVoucherIndexController
                 'expires_at' => $batch->getExpiresAt()?->toJSON(),
                 'brand_name' => $batch->getBrandName(),
                 'created_at' => $batch->getCreatedAt()->toJSON(),
+                'archived_at' => $batch->getArchivedAt()?->toJSON(),
                 'counts' => $counts,
                 'vouchers' => $vouchers,
             ];
-        })->filter(static fn(array $batch): bool => $status === null && $searchHash === null || $batch['vouchers'] !== [])->values()->all());
+        });
+
+        return [
+            'batches' => \array_values($batches->all()),
+            'pagination' => [
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+                'total' => $page->total(),
+                'per_page' => $page->perPage(),
+            ],
+        ];
     }
 }

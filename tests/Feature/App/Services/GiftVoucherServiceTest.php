@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Ai\Operations\Finance\FinanceOperationExecutor;
 use App\Domain\GiftVouchers\GiftVoucherService;
 use App\Enums\GiftVoucherEventTypeEnum;
 use App\Enums\GiftVoucherStatusEnum;
@@ -28,16 +29,16 @@ use Thinkycz\LaravelCore\Support\Typer;
         'message' => 'Děkujeme.',
     ]);
 
-    $batch = (new GiftVoucherService())->issue($admin, $setting, 10, '500.00', '2026-12-31');
+    $batch = (new GiftVoucherService())->issue($admin, $setting, 9, '500.00', '2026-12-31');
 
     $vouchers = $batch->giftVouchers()->orderBy('id')->get();
 
-    \expect($batch->getQuantity())->toBe(10)
+    \expect($batch->getQuantity())->toBe(9)
         ->and($batch->getAmount())->toBe(500.0)
         ->and($batch->getExpiresAt()?->toDateTimeString())->toBe('2026-12-31 22:59:59')
         ->and($batch->getBrandName())->toBe('Kavárna Test')
-        ->and($vouchers)->toHaveCount(10)
-        ->and($vouchers->pluck('code_hash')->unique())->toHaveCount(10);
+        ->and($vouchers)->toHaveCount(9)
+        ->and($vouchers->pluck('code_hash')->unique())->toHaveCount(9);
 
     $voucher = Typer::assertInstance($vouchers->first(), GiftVoucher::class);
     \expect($voucher->getCode())->toMatch('/^[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){3}$/')
@@ -69,7 +70,28 @@ use Thinkycz\LaravelCore\Support\Typer;
         ->and($batch->giftVouchers()->count())->toBe($quantity)
         ->and($batch->giftVouchers()->distinct()->count('code_hash'))->toBe($quantity)
         ->and($batch->giftVouchers()->where('status', GiftVoucherStatusEnum::Active->value)->count())->toBe($quantity);
-})->with([1, 10, 20, 100]);
+})->with([3, 9, 21, 99]);
+
+\test('assistant and domain issuance enforce three-up quantities', function (): void {
+    [$admin] = \createIsolatedUserWithWarehouse();
+    $setting = GiftVoucherSetting::factory()->create(['user_id' => $admin->getKey()]);
+    $executor = \app(FinanceOperationExecutor::class);
+    $action = 'issue_gift_vouchers';
+
+    foreach ([1, 4, 100, 102] as $quantity) {
+        $arguments = ['values_json' => \json_encode(['quantity' => $quantity, 'amount' => '100.00'], \JSON_THROW_ON_ERROR)];
+        \expect(fn() => $executor->preview($action, $admin, $arguments))->toThrow(ValidationException::class)
+            ->and(fn() => (new GiftVoucherService())->issue($admin, $setting, $quantity, '100.00', null))->toThrow(ValidationException::class);
+    }
+
+    foreach ([3, 99] as $quantity) {
+        $arguments = ['values_json' => \json_encode(['quantity' => $quantity, 'amount' => '100.00'], \JSON_THROW_ON_ERROR)];
+        \expect($executor->preview($action, $admin, $arguments)['operation'])->toBe($action);
+    }
+
+    \expect($executor->execute($action, $admin, $arguments)['status'])->toBe('succeeded')
+        ->and(GiftVoucher::query()->where('user_id', $admin->getKey())->count())->toBe(99);
+});
 
 \test('voucher lifecycle is atomic audited and expiration aware', function (): void {
     Notification::fake();
@@ -80,7 +102,7 @@ use Thinkycz\LaravelCore\Support\Typer;
     $limited = UserFactory::new()->limited($store)->createOne();
     $setting = GiftVoucherSetting::factory()->create(['user_id' => $admin->getKey()]);
     $voucher = Typer::assertInstance(
-        (new GiftVoucherService())->issue($admin, $setting, 1, '250.00', '2026-08-02')->giftVouchers()->first(),
+        (new GiftVoucherService())->issue($admin, $setting, 3, '250.00', '2026-08-02')->giftVouchers()->first(),
         GiftVoucher::class,
     );
     Notification::fake();
@@ -116,7 +138,7 @@ use Thinkycz\LaravelCore\Support\Typer;
     $admin->update(['company_slack_channel' => '#company-operations']);
     $setting = GiftVoucherSetting::factory()->create(['user_id' => $admin->getKey()]);
     $voucher = Typer::assertInstance(
-        (new GiftVoucherService())->issue($admin, $setting, 1, '100.00', null)->giftVouchers()->first(),
+        (new GiftVoucherService())->issue($admin, $setting, 3, '100.00', null)->giftVouchers()->first(),
         GiftVoucher::class,
     );
     Notification::fake();

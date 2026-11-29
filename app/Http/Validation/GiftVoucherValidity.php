@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Validation;
 
+use App\Domain\GiftVouchers\GiftVoucherService;
 use Thinkycz\LaravelCore\Validation\BaseValidity;
 use Thinkycz\LaravelCore\Validation\Validity;
 
@@ -51,7 +52,9 @@ class GiftVoucherValidity
      */
     public function quantity(): Validity
     {
-        return $this->baseValidity->make()->integer(100, 1);
+        return $this->baseValidity->make()
+            ->integer(GiftVoucherService::MAX_QUANTITY, GiftVoucherService::MIN_QUANTITY)
+            ->multipleOf(GiftVoucherService::VOUCHERS_PER_SHEET);
     }
 
     /**

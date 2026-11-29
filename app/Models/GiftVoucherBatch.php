@@ -46,7 +46,7 @@ class GiftVoucherBatch extends BaseModel
     {
         return $query->select([
             'id', 'user_id', 'created_by_user_id', 'quantity', 'amount', 'expires_at',
-            'brand_name', 'brand_message', 'brand_logo_path', 'brand_logo_mime', 'created_at', 'updated_at',
+            'brand_name', 'brand_message', 'brand_logo_path', 'brand_logo_mime', 'archived_at', 'created_at', 'updated_at',
         ]);
     }
 
@@ -103,6 +103,14 @@ class GiftVoucherBatch extends BaseModel
     }
 
     /**
+     * Timestamp when the administrator archived the batch.
+     */
+    public function getArchivedAt(): Carbon|null
+    {
+        return $this->assertNullableCarbon('archived_at');
+    }
+
+    /**
      * Snapshotted public brand name.
      */
     public function getBrandName(): string
@@ -141,6 +149,6 @@ class GiftVoucherBatch extends BaseModel
      */
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'expires_at' => 'datetime'];
+        return ['amount' => 'decimal:2', 'expires_at' => 'datetime', 'archived_at' => 'datetime'];
     }
 }

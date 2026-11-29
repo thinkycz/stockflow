@@ -1,4 +1,3 @@
-import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 async function login(
@@ -34,7 +33,7 @@ test('admin issues and prints three-up vouchers and limited account redeems one'
     await page
         .getByRole('button', { name: 'Issue a new batch', exact: true })
         .click();
-    await page.getByLabel('Voucher count').fill('4');
+    await page.getByLabel('Voucher count').fill('6');
     await page.getByLabel('Value of one voucher').fill('450');
     await page.getByRole('button', { name: 'Issue vouchers' }).click();
     await page.waitForURL(/\/gift-vouchers\?batch=/);
@@ -62,15 +61,14 @@ test('admin issues and prints three-up vouchers and limited account redeems one'
             .getByTestId('gift-voucher-sheet')
             .last()
             .getByTestId('gift-voucher-print-item'),
-    ).toHaveCount(1);
+    ).toHaveCount(3);
     await printPage.emulateMedia({ media: 'print' });
-    mkdirSync('output/pdf', { recursive: true });
     await printPage.screenshot({
-        path: 'output/playwright/gift-vouchers-print-4.png',
+        path: test.info().outputPath('gift-vouchers-print-6.png'),
         fullPage: true,
     });
     await printPage.pdf({
-        path: 'output/pdf/gift-vouchers-print-4.pdf',
+        path: test.info().outputPath('gift-vouchers-print-6.pdf'),
         printBackground: true,
         preferCSSPageSize: true,
     });
@@ -108,11 +106,9 @@ test('print media preserves three-up sheets for representative batch sizes', asy
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     const cases = [
-        { quantity: 1, rows: [1] },
         { quantity: 3, rows: [3] },
-        { quantity: 4, rows: [3, 1] },
-        { quantity: 10, rows: [3, 3, 3, 1] },
-        { quantity: 20, rows: [3, 3, 3, 3, 3, 3, 2] },
+        { quantity: 6, rows: [3, 3] },
+        { quantity: 21, rows: [3, 3, 3, 3, 3, 3, 3] },
     ];
 
     for (const batch of cases) {
@@ -144,6 +140,48 @@ test('print media preserves three-up sheets for representative batch sizes', asy
 
         await printPage.close();
     }
+});
+
+test('admin can archive an unused batch and inspect its vouchers', async ({
+    page,
+}) => {
+    await login(page, 'test@test.com');
+    await page.goto('/gift-voucher-settings');
+    await page.getByLabel('Public business name').fill('StockFlow Coffee');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.goto('/gift-voucher-batches/create');
+
+    const quantity = page.getByLabel('Voucher count');
+    await expect(quantity).toHaveValue('9');
+    await quantity.fill('4');
+    expect(
+        await quantity.evaluate(
+            (input: HTMLInputElement) => input.validity.stepMismatch,
+        ),
+    ).toBe(true);
+    await quantity.fill('3');
+    await page.getByLabel('Value of one voucher').fill('100');
+    await page.getByRole('button', { name: 'Issue vouchers' }).click();
+    await page.waitForURL(/\/gift-vouchers\?batch=/);
+    const row = page.locator('tbody tr').first();
+    const code = (await row.locator('td').first().innerText()).trim();
+
+    await page.getByRole('button', { name: 'Archive batch' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText(/permanently voids/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Archive batch' }).click();
+    await expect(page.getByText('Gift voucher batch archived.')).toBeVisible();
+    await expect(page.getByText(code, { exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Archive', exact: true }).click();
+    const archivedRow = page.locator('tbody tr').filter({ hasText: code });
+    await expect(
+        archivedRow.getByText('Voided', { exact: true }),
+    ).toBeVisible();
+    await archivedRow.getByText('History', { exact: true }).click();
+    await expect(archivedRow.getByText(/Issued/)).toBeVisible();
+    await expect(
+        page.getByRole('button', { name: 'Print active vouchers' }),
+    ).toHaveCount(0);
 });
 
 test('voucher header navigation and forms work on mobile', async ({ page }) => {

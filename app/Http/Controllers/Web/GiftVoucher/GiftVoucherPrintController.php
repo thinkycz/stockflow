@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Web\GiftVoucher;
 
 use App\Domain\GiftVouchers\GiftVoucherBrandingService;
+use App\Domain\GiftVouchers\GiftVoucherService;
 use App\Enums\GiftVoucherStatusEnum;
 use App\Models\GiftVoucher;
 use App\Models\GiftVoucherBatch;
@@ -31,7 +32,7 @@ class GiftVoucherPrintController
         $query = GiftVoucherBatch::query()->with('giftVouchers.giftVoucherBatch');
         GiftVoucherBatch::scopeForUser($query, $admin);
         $batch = Typer::assertInstance(
-            $query->whereKey(Typer::parseInt($request->route('batch')))->firstOrFail(),
+            $query->whereNull('archived_at')->whereKey(Typer::parseInt($request->route('batch')))->firstOrFail(),
             GiftVoucherBatch::class,
         );
         $vouchers = \array_values($batch->getGiftVouchers()
@@ -55,7 +56,7 @@ class GiftVoucherPrintController
             GiftVoucher::class,
         );
 
-        if ($voucher->getEffectiveStatus() !== GiftVoucherStatusEnum::Active) {
+        if ($voucher->getEffectiveStatus() !== GiftVoucherStatusEnum::Active || $voucher->getGiftVoucherBatch()->getArchivedAt() !== null) {
             \abort(404);
         }
 
@@ -98,7 +99,7 @@ class GiftVoucherPrintController
                 ),
                 'expires_at' => $batch->getExpiresAt()?->toJSON(),
             ],
-            'sheets' => \array_chunk($rows, 3),
+            'sheets' => \array_chunk($rows, GiftVoucherService::VOUCHERS_PER_SHEET),
         ]);
     }
 

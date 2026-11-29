@@ -243,6 +243,8 @@
     "Gift vouchers can only be redeemed at a retail store.": "Dárkové poukazy lze uplatnit pouze na maloobchodní prodejně.",
     "Gift voucher redeemed.": "Dárkový poukaz byl uplatněn.",
     "Configure gift voucher branding before issuing a batch.": "Před vydáním dávky nastavte vzhled dárkových poukazů.",
+    "Gift voucher batch archived.": "Dávka dárkových poukazů byla archivována.",
+    "Voucher count must be a multiple of 3 between 3 and 99.": "Počet poukazů musí být násobkem tří od 3 do 99.",
     "Gift voucher batch issued.": "Dávka dárkových poukazů byla vydána.",
     "Gift voucher redemption reversed.": "Uplatnění dárkového poukazu bylo stornováno.",
     "Gift voucher voided.": "Dárkový poukaz byl zneplatněn.",

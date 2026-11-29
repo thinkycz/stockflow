@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Ai;
 
+use App\Domain\GiftVouchers\GiftVoucherService;
+
 /**
  * Static model-facing capability metadata for native resource tools.
  *
@@ -199,7 +201,7 @@ final class AssistantResourceToolDefinitions
             ]),
             'write_gift_vouchers' => self::writer('gift_vouchers', 'Issue, configure, redeem, void, or reverse gift vouchers without exposing codes.', [
                 'issue_gift_vouchers' => self::action(false, false, [], [
-                    'quantity' => self::integer(true, 'Quantity', 1),
+                    'quantity' => self::integer(true, 'Quantity (multiple of 3)', GiftVoucherService::MIN_QUANTITY, GiftVoucherService::MAX_QUANTITY),
                     'amount' => self::number(true, 'Amount', 0, null, 'money'),
                     'expires_on' => self::date(false, 'Expires on'),
                 ]),

@@ -12,7 +12,7 @@ use Thinkycz\LaravelCore\Support\Typer;
     [$other] = \createIsolatedUserWithWarehouse();
     $setting = GiftVoucherSetting::factory()->create(['user_id' => $admin->getKey()]);
     $voucher = Typer::assertInstance(
-        (new GiftVoucherService())->issue($admin, $setting, 1, '300.00', null)->giftVouchers()->first(),
+        (new GiftVoucherService())->issue($admin, $setting, 3, '300.00', null)->giftVouchers()->first(),
         GiftVoucher::class,
     );
 

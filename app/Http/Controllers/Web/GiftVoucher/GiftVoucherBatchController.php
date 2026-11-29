@@ -15,10 +15,22 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Thinkycz\LaravelCore\Support\Resolver;
 use Thinkycz\LaravelCore\Support\Thrower;
+use Thinkycz\LaravelCore\Support\Typer;
 
 class GiftVoucherBatchController
 {
     use ValidatesWebRequests;
+
+    /**
+     * Archive an owned batch after administrator confirmation.
+     */
+    public function archive(Request $request): RedirectResponse
+    {
+        (new GiftVoucherService())->archive(User::mustAuth(), Typer::parseInt($request->route('batch')));
+        Inertia::flash('success', \__('Gift voucher batch archived.'));
+
+        return Resolver::resolveRedirector()->route('gift-vouchers.index');
+    }
 
     /**
      * Issue a new voucher batch from current branding.

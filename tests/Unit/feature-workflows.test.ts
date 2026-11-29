@@ -56,6 +56,13 @@ describe('voucher lifecycle feedback', () => {
         async (action) => {
             const state = useVoucherList({
                 batches: [],
+                archived: false,
+                batch_pagination: {
+                    current_page: 1,
+                    last_page: 1,
+                    total: 0,
+                    per_page: 50,
+                },
                 filters: { status: null, search: null },
             });
             const voucher = { id: 42 } as GiftVoucherRow;

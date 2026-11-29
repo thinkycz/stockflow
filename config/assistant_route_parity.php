@@ -161,6 +161,7 @@ $matrix = [
         'bank-statements.reopen' => 'Sensitive bank statement lifecycle is deliberately excluded from chat.',
         'bank-statements.retry' => 'External AI processing of a private document requires an explicit administrator action.',
         'bank-statements.destroy' => 'Private bank statement and source deletion requires explicit administrator review outside chat.',
+        'gift-voucher-batches.archive' => 'Permanent invalidation of a batch is confirmed in the voucher overview.',
         'logout' => 'Authentication lifecycle is excluded from chat.',
         'settings.password.update' => 'Password and credential flows are excluded from chat.',
         'verify-email.store' => 'Email-verification lifecycle is excluded from chat.',

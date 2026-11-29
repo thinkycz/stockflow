@@ -25,6 +25,14 @@ class GiftVoucherService
 {
     public const BUSINESS_TIMEZONE = 'Europe/Prague';
 
+    public const int MIN_QUANTITY = 3;
+
+    public const int MAX_QUANTITY = 99;
+
+    public const int VOUCHERS_PER_SHEET = 3;
+
+    public const string QUANTITY_ERROR = 'Voucher count must be a multiple of 3 between 3 and 99.';
+
     private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
     /**
@@ -79,6 +87,10 @@ class GiftVoucherService
             \abort(403);
         }
 
+        if ($quantity < self::MIN_QUANTITY || $quantity > self::MAX_QUANTITY || $quantity % self::VOUCHERS_PER_SHEET !== 0) {
+            $this->fail('quantity', Typer::assertString(\__(self::QUANTITY_ERROR)));
+        }
+
         return DB::transaction(function () use ($admin, $setting, $quantity, $amount, $expiresOn, $brandLogoPath): GiftVoucherBatch {
             $batch = GiftVoucherBatch::query()->create([
                 'user_id' => $admin->getKey(),
@@ -123,6 +135,45 @@ class GiftVoucherService
     }
 
     /**
+     * Archive a batch and invalidate its remaining usable vouchers.
+     */
+    public function archive(User $admin, int $batchId): void
+    {
+        \abort_unless($admin->isAdmin(), 403);
+
+        DB::transaction(static function () use ($admin, $batchId): void {
+            $query = GiftVoucherBatch::query()->whereKey($batchId);
+            GiftVoucherBatch::scopeForUser($query, $admin);
+            $batch = $query->lockForUpdate()->firstOrFail();
+            if ($batch->getArchivedAt() !== null) {
+                return;
+            }
+
+            $vouchers = $batch->giftVouchers()->orderBy('id')->lockForUpdate()->get();
+            $archivedAt = CarbonImmutable::now();
+            if ($batch->getExpiresAt()?->lessThan($archivedAt) !== true) {
+                foreach ($vouchers as $voucher) {
+                    if ($voucher->getStoredStatus() !== GiftVoucherStatusEnum::Active) {
+                        continue;
+                    }
+
+                    $voucher->setAttribute('status', GiftVoucherStatusEnum::Voided->value);
+                    $voucher->save();
+                    $voucher->giftVoucherEvents()->create([
+                        'actor_user_id' => $admin->getKey(),
+                        'store_id' => null,
+                        'type' => GiftVoucherEventTypeEnum::Voided->value,
+                        'reason' => \__('Gift voucher batch archived.'),
+                    ]);
+                }
+            }
+
+            $batch->setAttribute('archived_at', $archivedAt);
+            $batch->save();
+        });
+    }
+
+    /**
      * Find a voucher inside the company by exact normalized code.
      */
     public function findByCode(User $actor, string $code): GiftVoucher|null
@@ -143,7 +194,7 @@ class GiftVoucherService
                 Store::query()->whereKey($store->getKey())->lockForUpdate()->firstOrFail(),
                 Store::class,
             );
-            $locked = GiftVoucher::query()->with('giftVoucherBatch')->lockForUpdate()->findOrFail($voucher->getKey());
+            $locked = $this->lockVoucher($voucher);
             $owner = $actor->resolveScopeUser();
 
             if (
@@ -156,7 +207,7 @@ class GiftVoucherService
                 \abort(403);
             }
 
-            if ($locked->getEffectiveStatus() !== GiftVoucherStatusEnum::Active) {
+            if ($locked->getEffectiveStatus() !== GiftVoucherStatusEnum::Active || $locked->getGiftVoucherBatch()->getArchivedAt() !== null) {
                 $this->fail('code', Typer::assertString(\__('This gift voucher cannot be redeemed.')));
             }
 
@@ -205,6 +256,18 @@ class GiftVoucherService
     }
 
     /**
+     * Lock the batch before its voucher, in the same order as archival.
+     */
+    private function lockVoucher(GiftVoucher $voucher): GiftVoucher
+    {
+        $batch = $voucher->giftVoucherBatch()->lockForUpdate()->firstOrFail();
+        $locked = GiftVoucher::query()->lockForUpdate()->findOrFail($voucher->getKey());
+        $locked->setRelation('giftVoucherBatch', $batch);
+
+        return $locked;
+    }
+
+    /**
      * Create one voucher and retry an extremely unlikely digest collision.
      */
     private function createUniqueVoucher(GiftVoucherBatch $batch): GiftVoucher
@@ -241,7 +304,7 @@ class GiftVoucherService
         string $reason,
     ): GiftVoucher {
         return DB::transaction(function () use ($admin, $voucher, $event, $reason): GiftVoucher {
-            $locked = GiftVoucher::query()->with('giftVoucherBatch')->lockForUpdate()->findOrFail($voucher->getKey());
+            $locked = $this->lockVoucher($voucher);
 
             if (!$admin->isAdmin() || $locked->getUserId() !== $admin->getKey()) {
                 \abort(403);
@@ -251,7 +314,7 @@ class GiftVoucherService
                 ? GiftVoucherStatusEnum::Active
                 : GiftVoucherStatusEnum::Redeemed;
 
-            if ($expected !== $locked->getEffectiveStatus()) {
+            if ($expected !== $locked->getEffectiveStatus() || $locked->getGiftVoucherBatch()->getArchivedAt() !== null) {
                 $this->fail('voucher', Typer::assertString(\__('This gift voucher state cannot be changed.')));
             }
 

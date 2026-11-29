@@ -243,6 +243,8 @@
     "Gift vouchers can only be redeemed at a retail store.": "Gift vouchers can only be redeemed at a retail store.",
     "Gift voucher redeemed.": "Gift voucher redeemed.",
     "Configure gift voucher branding before issuing a batch.": "Configure gift voucher branding before issuing a batch.",
+    "Gift voucher batch archived.": "Gift voucher batch archived.",
+    "Voucher count must be a multiple of 3 between 3 and 99.": "Voucher count must be a multiple of 3 between 3 and 99.",
     "Gift voucher batch issued.": "Gift voucher batch issued.",
     "Gift voucher redemption reversed.": "Gift voucher redemption reversed.",
     "Gift voucher voided.": "Gift voucher voided.",

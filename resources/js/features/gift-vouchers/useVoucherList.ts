@@ -13,6 +13,13 @@ import type {
 
 export type VoucherListProps = {
     batches: GiftVoucherBatch[];
+    archived: boolean;
+    batch_pagination: {
+        current_page: number;
+        last_page: number;
+        total: number;
+        per_page: number;
+    };
     filters: { status: string | null; search: string | null };
 };
 
@@ -30,10 +37,13 @@ export function useVoucherList(props: VoucherListProps) {
     const filterStatus = ref(props.filters.status ?? '');
 
     const filterSearch = ref(props.filters.search ?? '');
+    const archivingBatch = ref<number | null>(null);
 
     const statusOptions = computed(() => [
         { value: '', label: t('gift_vouchers.filters.all') },
-        { value: 'active', label: t('gift_vouchers.status.active') },
+        ...(props.archived
+            ? []
+            : [{ value: 'active', label: t('gift_vouchers.status.active') }]),
         { value: 'expired', label: t('gift_vouchers.status.expired') },
         { value: 'redeemed', label: t('gift_vouchers.status.redeemed') },
         { value: 'voided', label: t('gift_vouchers.status.voided') },
@@ -45,6 +55,7 @@ export function useVoucherList(props: VoucherListProps) {
             {
                 status: filterStatus.value || undefined,
                 search: filterSearch.value || undefined,
+                archived: props.archived ? 1 : undefined,
             },
             {
                 preserveState: true,
@@ -63,6 +74,30 @@ export function useVoucherList(props: VoucherListProps) {
         const printWindow = window.open(url, '_blank');
 
         if (printWindow !== null) printWindow.opener = null;
+    }
+
+    async function archiveBatch(batch: GiftVoucherBatch): Promise<void> {
+        const confirmed = await dialog.confirm({
+            title: t('gift_vouchers.actions.archive_batch'),
+            message: t('gift_vouchers.actions.archive_batch_help', {
+                id: batch.id,
+            }),
+            confirmLabel: t('gift_vouchers.actions.archive_batch'),
+            variant: 'danger',
+        });
+        if (!confirmed) return;
+
+        archivingBatch.value = batch.id;
+        router.post(
+            route('gift-voucher-batches.archive', batch.id),
+            {},
+            withActionErrorToast({
+                preserveState: 'errors',
+                onFinish: () => {
+                    archivingBatch.value = null;
+                },
+            }),
+        );
     }
 
     async function voidVoucher(voucher: GiftVoucherRow): Promise<void> {
@@ -122,6 +157,8 @@ export function useVoucherList(props: VoucherListProps) {
         statusOptions,
         applyFilters,
         openPrint,
+        archiveBatch,
+        archivingBatch,
         voidVoucher,
         reverseVoucher,
         statusVariant,

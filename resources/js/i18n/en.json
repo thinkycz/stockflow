@@ -1979,10 +1979,23 @@
         "batch_number": "Batch #{id}",
         "batch_count": "{count} vouchers",
         "tabs": {
+            "archive": "Archive",
             "redeem": "Redeem",
             "overview": "Overview",
             "issue": "Issue",
             "settings": "Settings"
+        },
+        "archive": {
+            "title": "Batch archive",
+            "empty": "No archived batches match this view",
+            "archived_at": "Archived on {date}",
+            "history": "History",
+            "events": {
+                "issued": "Issued",
+                "redeemed": "Redeemed",
+                "voided": "Voided",
+                "redemption_reversed": "Redemption reversed"
+            }
         },
         "status": {
             "active": "Active",
@@ -2011,6 +2024,8 @@
             "actions": "Actions"
         },
         "actions": {
+            "archive_batch": "Archive batch",
+            "archive_batch_help": "Archiving batch #{id} permanently voids all its active vouchers. Its history remains available in the archive.",
             "print": "Print voucher",
             "print_active": "Print active vouchers",
             "void": "Void",
@@ -2026,6 +2041,7 @@
             "title": "Issue a new batch",
             "description": "Every voucher in the batch has the same value and expiration.",
             "branding_required": "Save the customer-facing name in settings first.",
+            "quantity_help": "Three vouchers fit on one A4 sheet. Enter a multiple of three from 3 to 99.",
             "quantity": "Voucher count",
             "amount": "Value of one voucher",
             "expires_on": "Valid until (optional)",

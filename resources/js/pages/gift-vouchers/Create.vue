@@ -26,7 +26,7 @@ useBoundLocale();
 const route = useRoute();
 
 const issueForm = useForm({
-    quantity: 10,
+    quantity: 9,
     amount: '',
     expires_on: '',
     branding: '',
@@ -72,12 +72,12 @@ function issue(): void {
                             </Label>
                             <div class="flex gap-2">
                                 <Button
-                                    v-for="quick in [10, 20]"
+                                    v-for="quick in [9, 21]"
                                     :key="quick"
                                     type="button"
                                     variant="secondary"
                                     :class="
-                                        issueForm.quantity === quick
+                                        Number(issueForm.quantity) === quick
                                             ? 'border-primary bg-primary text-white'
                                             : 'border-outline-glass bg-white'
                                     "
@@ -89,11 +89,19 @@ function issue(): void {
                                     id="voucher_quantity"
                                     v-model="issueForm.quantity"
                                     type="number"
-                                    min="1"
-                                    max="100"
+                                    min="3"
+                                    max="99"
+                                    step="3"
+                                    described-by="voucher_quantity_help"
                                     required
                                 />
                             </div>
+                            <p
+                                id="voucher_quantity_help"
+                                class="text-xs text-on-surface-variant"
+                            >
+                                {{ t('gift_vouchers.issue.quantity_help') }}
+                            </p>
                             <FieldError :message="issueForm.errors.quantity" />
                         </div>
                         <div class="grid gap-4 sm:grid-cols-2">

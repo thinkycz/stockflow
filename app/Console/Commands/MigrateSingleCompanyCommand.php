@@ -60,7 +60,7 @@ class MigrateSingleCompanyCommand extends Command
 
         $this->table(['User ID', 'Email', 'Owned rows', 'Assigned store'], $rows);
 
-        if ($this->option('dry-run') || $orphans->isEmpty()) {
+        if ($this->option('dry-run') === true || $orphans->isEmpty()) {
             return self::SUCCESS;
         }
 

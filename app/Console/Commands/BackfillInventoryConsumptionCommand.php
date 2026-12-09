@@ -45,7 +45,7 @@ class BackfillInventoryConsumptionCommand extends Command
      */
     public function handle(StockMovementService $movementService): int
     {
-        $dryRun = $this->option('dry-run');
+        $dryRun = $this->option('dry-run') === true;
         $stats = [
             'intervals' => 0,
             'consumption' => 0,

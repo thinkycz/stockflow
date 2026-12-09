@@ -1,19 +1,54 @@
 <script setup lang="ts">
-import { formatDate } from '@/lib/format';
-import { Head } from '@inertiajs/vue3';
-import { nextTick, onMounted } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
+import { computed, nextTick, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import DataTable from '@/components/ui/DataTable.vue';
-import { formatMoney } from '@/lib/format';
+import PayrollPdfActions from '@/features/payroll/components/PayrollPdfActions.vue';
+import { formatDate, formatMoney } from '@/lib/format';
+import { isStandaloneDisplay } from '@/lib/pwa-display';
 import type { PayrollReport } from '@/features/payroll/types';
 
-defineProps<{
+const props = defineProps<{
     active_store: { id: number; name: string };
     payroll_report: PayrollReport;
     simple: boolean;
+    worker_id: number | null;
 }>();
 
 const { t } = useI18n();
+const standalone = isStandaloneDisplay();
+const filters = computed(() => ({
+    store_id: props.active_store.id,
+    year: props.payroll_report.year,
+    month: props.payroll_report.month,
+}));
+const pdfHref = computed(() =>
+    window.route(
+        'payroll.print',
+        {
+            ...filters.value,
+            worker_id: props.worker_id,
+            simple: props.simple ? 1 : null,
+            format: 'pdf',
+        },
+        false,
+    ),
+);
+const filename = computed(
+    () =>
+        `payslips-${filters.value.year}-${String(filters.value.month).padStart(2, '0')}.pdf`,
+);
+const workerDetail = computed(
+    () => props.worker_id !== null && props.payroll_report.payslips.length > 0,
+);
+const backHref = computed(() =>
+    workerDetail.value
+        ? window.route('payroll.show', {
+              ...filters.value,
+              worker: props.worker_id,
+          })
+        : window.route('payroll.index', filters.value),
+);
 
 function duration(seconds: number | null): string {
     if (seconds === null) return '—';
@@ -32,6 +67,7 @@ function date(value: string): string {
 }
 
 onMounted(async () => {
+    if (standalone || props.payroll_report.payslips.length === 0) return;
     await nextTick();
     window.print();
 });
@@ -39,7 +75,31 @@ onMounted(async () => {
 
 <template>
     <Head :title="t('payroll.print_title')" />
-    <main class="mx-auto max-w-5xl bg-white p-8 text-black">
+    <main class="mx-auto max-w-5xl bg-white p-4 text-black sm:p-8">
+        <nav
+            v-if="standalone"
+            class="mb-6 space-y-3 border-b pb-4 print:hidden"
+        >
+            <Link
+                :href="backHref"
+                class="text-sm font-semibold text-primary underline"
+            >
+                {{
+                    t(
+                        workerDetail
+                            ? 'payroll.pdf_back_to_detail'
+                            : 'payroll.back_to_overview',
+                    )
+                }}
+            </Link>
+            <PayrollPdfActions
+                v-if="payroll_report.payslips.length"
+                :key="pdfHref"
+                :href="pdfHref"
+                :filename="filename"
+            />
+        </nav>
+        <p v-if="!payroll_report.payslips.length">{{ t('payroll.empty') }}</p>
         <article
             v-for="payslip in payroll_report.payslips"
             :key="payslip.worker_id"

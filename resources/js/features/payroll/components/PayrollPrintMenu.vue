@@ -4,6 +4,7 @@ import { ChevronDown, Printer } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from '@/components/ui/Button.vue';
+import { isStandaloneDisplay } from '@/lib/pwa-display';
 
 defineProps<{
     detailedHref: string;
@@ -11,6 +12,7 @@ defineProps<{
 }>();
 
 const { t } = useI18n();
+const target = isStandaloneDisplay() ? undefined : '_blank';
 const open = ref(false);
 const root = ref<HTMLElement | null>(null);
 const trigger = ref<InstanceType<typeof Button> | null>(null);
@@ -60,7 +62,7 @@ onBeforeUnmount(() => {
         >
             <Link
                 :href="simpleHref"
-                target="_blank"
+                :target="target"
                 role="menuitem"
                 class="block rounded-lg px-3 py-2 text-sm font-medium text-on-surface hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 @click="close"
@@ -69,7 +71,7 @@ onBeforeUnmount(() => {
             </Link>
             <Link
                 :href="detailedHref"
-                target="_blank"
+                :target="target"
                 role="menuitem"
                 class="block rounded-lg px-3 py-2 text-sm font-medium text-on-surface hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                 @click="close"

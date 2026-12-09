@@ -19,6 +19,7 @@
     "license": "proprietary",
     "require": {
         "php": "^8.3.0",
+        "dompdf/dompdf": "^3.1",
         "endroid/qr-code": "^6.0",
         "inertiajs/inertia-laravel": "^3.0",
         "laravel/ai": "^0.11.0",

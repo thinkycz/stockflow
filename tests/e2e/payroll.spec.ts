@@ -1,5 +1,74 @@
 import { expect, test } from '@playwright/test';
 
+test('installed app opens the payslip in place and shares a printable PDF', async ({
+    page,
+}) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'standalone', { value: true });
+        window.print = () =>
+            document.body.setAttribute('data-native-print', '');
+        navigator.canShare = ({ files } = {}) => files?.length === 1;
+        navigator.share = async ({ files } = {}) => {
+            const file = files?.[0];
+            const signature = await file?.slice(0, 5).text();
+            document.body.setAttribute(
+                'data-pdf-shared',
+                [file?.name, file?.type, signature].join(' '),
+            );
+        };
+    });
+    await page.goto('/login');
+    await page.getByLabel('Email').fill('test@test.com');
+    await page.getByLabel('Password', { exact: true }).fill('password');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.waitForURL(/\/dashboard$/);
+    await page.goto('/payroll?year=2026&month=8');
+    await page
+        .locator('[data-testid^="payroll-row-"]')
+        .filter({ hasText: 'E2E Worker' })
+        .getByRole('link', { name: 'Detail' })
+        .click();
+    await page.waitForURL(/\/payroll\/workers\/\d+\?/);
+    const workerId = new URL(page.url()).pathname.split('/').pop();
+
+    await page.route(
+        /\/payroll\/print\?.*format=pdf/,
+        (route) => route.abort(),
+        {
+            times: 1,
+        },
+    );
+    await page.getByRole('button', { name: 'Print', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Print simple payslip' }).click();
+    const retry = page.getByRole('button', { name: 'Try again' });
+    await expect(retry).toBeVisible();
+    await retry.click();
+    await page.getByRole('button', { name: 'Share or print PDF' }).click();
+    await expect(page.locator('body')).toHaveAttribute(
+        'data-pdf-shared',
+        'payslips-2026-08.pdf application/pdf %PDF-',
+    );
+    await expect(page.locator('[data-native-print]')).toHaveCount(0);
+
+    const downloadLink = page.getByRole('link', { name: 'Download PDF' });
+    const pdfUrl = new URL(
+        (await downloadLink.getAttribute('href'))!,
+        page.url(),
+    );
+    expect(pdfUrl.searchParams.get('worker_id')).toBe(workerId);
+    expect(pdfUrl.searchParams.get('simple')).toBe('1');
+    const downloadPromise = page.waitForEvent('download');
+    await downloadLink.click();
+    expect((await downloadPromise).suggestedFilename()).toBe(
+        'payslips-2026-08.pdf',
+    );
+
+    await page.getByRole('link', { name: 'Back to payslip details' }).click();
+    await expect(
+        page.getByRole('heading', { name: 'E2E Worker' }),
+    ).toBeVisible();
+});
+
 async function confirmDialog(
     page: import('@playwright/test').Page,
     label: string,
@@ -12,6 +81,10 @@ async function confirmDialog(
 test('admin adjusts closes and prints payroll while limited users are denied', async ({
     page,
 }) => {
+    await page.addInitScript(() => {
+        window.print = () =>
+            document.body.setAttribute('data-native-print', '');
+    });
     await page.goto('/login');
     await page.getByLabel('Email').fill('test@test.com');
     await page.getByLabel('Password', { exact: true }).fill('password');
@@ -113,6 +186,10 @@ test('admin adjusts closes and prints payroll while limited users are denied', a
     expect(simplePrintHref).not.toBeNull();
     await page.goto(simplePrintHref!);
     const printPage = page;
+    await expect(printPage.locator('body')).toHaveAttribute(
+        'data-native-print',
+        '',
+    );
     await expect(printPage.getByText('Payslip', { exact: true })).toBeVisible();
     await expect(printPage.getByText('Base pay')).toBeVisible();
     await expect(

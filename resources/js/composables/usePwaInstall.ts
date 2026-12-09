@@ -7,26 +7,26 @@ import {
     type PwaInstallEnvironment,
     type PwaInstallSnapshot,
 } from '@/lib/pwa-install';
-
-type NavigatorWithStandalone = Navigator & { standalone?: boolean };
+import {
+    isNavigatorStandalone,
+    standaloneDisplayQuery,
+} from '@/lib/pwa-display';
 
 function browserEnvironment(): PwaInstallEnvironment | null {
     if (typeof window === 'undefined' || typeof navigator === 'undefined') {
         return null;
     }
 
-    const displayMode = window.matchMedia('(display-mode: standalone)');
+    const displayMode = window.matchMedia(standaloneDisplayQuery);
     const displayListeners = new Map<
         (matches: boolean) => void,
         (event: MediaQueryListEvent) => void
     >();
-    const standaloneNavigator = navigator as NavigatorWithStandalone;
-
     return {
         userAgent: navigator.userAgent,
         platform: navigator.platform,
         maxTouchPoints: navigator.maxTouchPoints,
-        navigatorStandalone: standaloneNavigator.standalone === true,
+        navigatorStandalone: isNavigatorStandalone(),
         displayModeStandalone: displayMode.matches,
         addWindowListener: (type, listener) =>
             window.addEventListener(type, listener),

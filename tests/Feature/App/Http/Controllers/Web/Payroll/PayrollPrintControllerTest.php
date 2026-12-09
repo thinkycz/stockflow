@@ -37,4 +37,18 @@ use App\Models\Worker;
     $this->be($admin, 'users')->get($base . '&simple=1', $this->inertiaHeaders())
         ->assertOk()
         ->assertJsonPath('props.simple', true);
+
+    foreach (['', '&worker_id=' . $first->getKey() . '&simple=1'] as $selection) {
+        $pdf = $this->get($base . '&format=pdf' . $selection)
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'attachment; filename="payslips-2026-07.pdf"');
+
+        \expect($pdf->headers->get('Cache-Control'))->toContain('private', 'no-store');
+        \expect($pdf->getContent())->toStartWith('%PDF-')->toContain('DejaVuSans');
+    }
+
+    $foreignStore = Store::factory()->create();
+    $this->get('/payroll/print?format=pdf&store_id=' . $foreignStore->getKey())->assertNotFound();
+    $this->get($base . '&format=pdf&worker_id=' . (\max($first->getKey(), $second->getKey()) + 1))->assertNotFound();
 });

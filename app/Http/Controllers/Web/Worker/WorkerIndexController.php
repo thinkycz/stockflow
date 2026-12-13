@@ -16,13 +16,7 @@ class WorkerIndexController
 {
     use ValidatesWebRequests;
 
-    /**
-     * Page size hint required by the web index controller architecture test.
-     *
-     * The workers list is bounded by the number of part-timers an admin
-     * has provisioned; pagination is not exposed.
-     */
-    public const int TAKE = 1000;
+    public const int TAKE = 50;
 
     /**
      * Render the worker management page.
@@ -53,7 +47,8 @@ class WorkerIndexController
             Worker::scopeSearch($query, $search);
         }
 
-        $rows = $query->take(self::TAKE)->get()->map(static function (Worker $worker): array {
+        $paginator = $query->orderBy('id')->paginate(self::TAKE);
+        $rows = $paginator->getCollection()->map(static function (Worker $worker): array {
             return [
                 'id' => $worker->getKey(),
                 'first_name' => $worker->getFirstName(),
@@ -67,6 +62,12 @@ class WorkerIndexController
 
         return Inertia::render('workers/Index', [
             'workers' => $rows,
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
             'search' => $search,
             'status' => $status,
         ]);

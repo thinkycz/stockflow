@@ -13,7 +13,8 @@ use Thinkycz\LaravelCore\Support\Typer;
     $limited = Typer::assertInstance(UserFactory::new()->limited($store)->createOne(), User::class);
 
     $otherAdmin = Typer::assertInstance(UserFactory::new()->admin()->createOne(), User::class);
-    $otherLimited = Typer::assertInstance(UserFactory::new()->createOne(), User::class);
+    $otherStore = Store::factory()->create(['user_id' => $otherAdmin->getKey()]);
+    $otherLimited = Typer::assertInstance(UserFactory::new()->limited($otherStore)->createOne(), User::class);
 
     $response = $this->actingAs($admin)->get(\route('users.index'));
 
@@ -47,4 +48,12 @@ use Thinkycz\LaravelCore\Support\Typer;
     $response = $this->get(\route('users.index'));
 
     $response->assertRedirect('/login');
+});
+
+\test('paged accounts include the correct store on later pages', function (): void {
+    [$admin] = \createIsolatedUserWithWarehouse();
+    $store = Store::factory()->create(['user_id' => $admin->getKey()]);
+    UserFactory::new()->limited($store)->count(50)->create();
+    $this->actingAs($admin)->get('/users?page=2')
+        ->assertInertia(static fn($page) => $page->has('users', 1)->where('pagination.total', 51)->where('users.0.assigned_store_name', $store->getName()));
 });

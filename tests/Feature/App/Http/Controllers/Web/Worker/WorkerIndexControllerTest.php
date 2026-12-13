@@ -82,3 +82,11 @@ use Thinkycz\LaravelCore\Support\Typer;
 
     $response->assertRedirect('/login');
 });
+
+\test('worker pagination applies search before paging equal names', function (): void {
+    [$admin] = \createIsolatedUserWithWarehouse();
+    Worker::factory()->count(51)->create(['user_id' => $admin->getKey(), 'first_name' => 'Sam', 'last_name' => 'Example']);
+    Worker::factory()->create(['user_id' => $admin->getKey(), 'first_name' => 'Jan', 'last_name' => 'Other']);
+    $this->actingAs($admin)->get('/workers?search=Example&page=2')
+        ->assertInertia(static fn($page) => $page->has('workers', 1)->where('pagination.total', 51)->where('pagination.current_page', 2));
+});

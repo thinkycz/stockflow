@@ -236,33 +236,33 @@ class StockMovement extends BaseModel
     /**
      * Pivot quantity getter for item detail movement rows.
      */
-    public function getPivotQuantity(): int|null
+    public function getPivotQuantity(): float|null
     {
-        return Typer::parseNullableInt($this->readPivotAttribute('quantity'));
+        return Typer::parseNullableFloat($this->readPivotAttribute('quantity'));
     }
 
     /**
      * Pivot quantity-before getter for adjustment rows.
      */
-    public function getPivotQuantityBefore(): int|null
+    public function getPivotQuantityBefore(): float|null
     {
-        return Typer::parseNullableInt($this->readPivotAttribute('quantity_before'));
+        return Typer::parseNullableFloat($this->readPivotAttribute('quantity_before'));
     }
 
     /**
      * Pivot quantity-after getter for adjustment rows.
      */
-    public function getPivotQuantityAfter(): int|null
+    public function getPivotQuantityAfter(): float|null
     {
-        return Typer::parseNullableInt($this->readPivotAttribute('quantity_after'));
+        return Typer::parseNullableFloat($this->readPivotAttribute('quantity_after'));
     }
 
     /**
      * Pivot quantity-difference getter for movement rows.
      */
-    public function getPivotQuantityDifference(): int|null
+    public function getPivotQuantityDifference(): float|null
     {
-        return Typer::parseNullableInt($this->readPivotAttribute('quantity_difference'));
+        return Typer::parseNullableFloat($this->readPivotAttribute('quantity_difference'));
     }
 
     /**

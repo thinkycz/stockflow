@@ -12,13 +12,13 @@ defineProps<{
     <dl
         :class="
             cn(
-                'rounded-2xl border border-outline-glass bg-surface-container-lowest p-4 shadow-sm',
+                'rounded-2xl border border-outline-glass bg-surface-container-lowest p-4',
             )
         "
     >
         <div class="flex items-start justify-between">
             <dt
-                class="font-mono text-[10px] font-bold tracking-wider text-on-surface-variant uppercase"
+                class="text-xs font-semibold tracking-wide text-on-surface-variant uppercase"
             >
                 {{ title }}
             </dt>
@@ -27,7 +27,7 @@ defineProps<{
             </span>
         </div>
         <dd
-            class="mt-1.5 font-heading text-xl font-bold tracking-tight text-on-surface"
+            class="mt-1.5 font-heading text-xl font-bold tabular-nums tracking-tight text-on-surface"
         >
             {{ value }}
         </dd>

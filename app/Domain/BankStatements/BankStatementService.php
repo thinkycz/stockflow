@@ -396,9 +396,15 @@ final class BankStatementService
     {
         $statement = DB::transaction(function () use ($statement, $actor): BankStatement {
             $this->lockActiveStore($statement->getStoreId());
+            $requestedStatus = $statement->getStatus();
+            $requestedGeneration = $statement->getParseGeneration();
             $statement = $this->lockedStatement($statement);
             $this->assertAdministrator($actor, $statement->getUserId());
-            if (!\in_array($statement->getStatus(), [BankStatementStatusEnum::REVIEW, BankStatementStatusEnum::FAILED, BankStatementStatusEnum::CONFIRMED], true)) {
+            // Reanalysis of a confirmed statement must be requested after confirmation.
+            if (($statement->getStatus() === BankStatementStatusEnum::CONFIRMED && $requestedStatus !== BankStatementStatusEnum::CONFIRMED) ||
+                $requestedGeneration !== $statement->getParseGeneration() ||
+                !\in_array($statement->getStatus(), [BankStatementStatusEnum::REVIEW, BankStatementStatusEnum::FAILED, BankStatementStatusEnum::CONFIRMED], true)
+            ) {
                 throw new InvalidArgumentException('statement_not_retryable');
             }
 

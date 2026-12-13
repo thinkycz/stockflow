@@ -53,13 +53,13 @@ const window = computed<number[]>(() => {
 
 <template>
     <div
-        v-if="lastPage > 1"
+        v-if="lastPage > 1 || currentPage > 1"
         class="flex flex-col items-center justify-between gap-3 border-t border-outline-glass pt-4 sm:flex-row"
     >
         <p class="text-xs font-medium text-on-surface-variant">
             {{ total }} {{ t('common.results') }}
         </p>
-        <div class="flex items-center gap-1.5">
+        <div class="flex flex-wrap items-center justify-center gap-1.5">
             <Link
                 v-if="currentPage > 1"
                 :href="buildHref(1)"
@@ -84,6 +84,8 @@ const window = computed<number[]>(() => {
                 :class="
                     cn(
                         linkClass,
+                        Math.abs(page - currentPage) > 1 &&
+                            'hidden sm:inline-flex',
                         page === currentPage
                             ? 'border-primary bg-primary text-white hover:bg-primary'
                             : '',

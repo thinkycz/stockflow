@@ -62,7 +62,18 @@ test('admin issues and prints three-up vouchers and limited account redeems one'
             .last()
             .getByTestId('gift-voucher-print-item'),
     ).toHaveCount(3);
+    await printPage.setViewportSize({ width: 360, height: 800 });
+    await expect
+        .poll(() =>
+            printPage.evaluate(() => document.documentElement.scrollWidth),
+        )
+        .toBeLessThanOrEqual(360);
     await printPage.emulateMedia({ media: 'print' });
+    await expect(printPage.getByTestId('gift-voucher-sheet').first()).toHaveCSS(
+        'zoom',
+        '1',
+    );
+    await printPage.setViewportSize({ width: 1280, height: 900 });
     await printPage.screenshot({
         path: test.info().outputPath('gift-vouchers-print-6.png'),
         fullPage: true,

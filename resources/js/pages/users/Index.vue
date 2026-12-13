@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { Pencil, Plus, Trash2 } from '@lucide/vue';
-import { ref, watch } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import DataTable from '@/components/ui/DataTable.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
+import Pagination from '@/components/ui/Pagination.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import SearchFilter from '@/components/ui/SearchFilter.vue';
 import { useBoundLocale } from '@/composables/useBoundLocale';
@@ -32,6 +33,12 @@ type Filters = {
 };
 
 const props = defineProps<{
+    pagination: {
+        current_page: number;
+        last_page: number;
+        per_page: number;
+        total: number;
+    };
     users: UserRow[];
     filters: Filters;
 }>();
@@ -44,6 +51,9 @@ const { formatCzechDateTime } = useCzechDate();
 const searchTerm = ref<string>(props.filters.search ?? '');
 const filtering = ref(false);
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
+onUnmounted(() => {
+    if (searchTimer !== null) clearTimeout(searchTimer);
+});
 
 useBoundLocale();
 
@@ -95,24 +105,22 @@ const currentUserId = (): number | null => page.props.auth?.user?.id ?? null;
                 :subtitle="t('users.subtitle')"
             >
                 <template #actions>
-                    <div
-                        class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-end"
-                    >
-                        <SearchFilter
-                            id="users_search"
-                            v-model="searchTerm"
-                            :label="t('common.search')"
-                            :placeholder="t('users.search_placeholder')"
-                            :busy="filtering"
-                            class="w-full sm:w-72"
-                        />
-                        <Link :href="route('users.create')">
-                            <Button>
-                                <Plus :size="14" />
-                                {{ t('users.create.title') }}
-                            </Button>
-                        </Link>
-                    </div>
+                    <Link :href="route('users.create')">
+                        <Button>
+                            <Plus :size="14" />
+                            {{ t('users.create.title') }}
+                        </Button>
+                    </Link>
+                </template>
+                <template #filters>
+                    <SearchFilter
+                        id="users_search"
+                        v-model="searchTerm"
+                        :label="t('common.search')"
+                        :placeholder="t('users.search_placeholder')"
+                        :busy="filtering"
+                        class="w-full sm:min-w-48 sm:flex-1"
+                    />
                 </template>
             </PageHeader>
 
@@ -223,6 +231,15 @@ const currentUserId = (): number | null => page.props.auth?.user?.id ?? null;
                         </tr>
                     </tbody>
                 </DataTable>
+                <Pagination
+                    v-if="pagination"
+                    :current-page="pagination.current_page"
+                    :last-page="pagination.last_page"
+                    :total="pagination.total"
+                    :per-page="pagination.per_page"
+                    :base-url="route('users.index')"
+                    :query-params="{ search: filters.search ?? undefined }"
+                />
             </section>
         </div>
     </AppLayout>

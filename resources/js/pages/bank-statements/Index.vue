@@ -11,6 +11,7 @@ import DataTable from '@/components/ui/DataTable.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import FieldError from '@/components/ui/FieldError.vue';
 import Input from '@/components/ui/Input.vue';
+import Pagination from '@/components/ui/Pagination.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import StoreContextIndicator from '@/components/ui/StoreContextIndicator.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -31,6 +32,12 @@ type StatementSummary = {
 
 const { busy: actionBusy, deleteStatement } = useBankStatementActions();
 const props = defineProps<{
+    pagination: {
+        current_page: number;
+        last_page: number;
+        per_page: number;
+        total: number;
+    } | null;
     statements: StatementSummary[];
     active_store: { id: number; name: string } | null;
 }>();
@@ -83,9 +90,11 @@ function badgeVariant(
                         </p>
                     </div>
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
-                        <div class="flex-1">
+                        <div class="min-w-0 flex-1">
                             <Input
                                 type="file"
+                                :aria-label="t('bank_statements.upload.title')"
+                                :invalid="!!form.errors.document"
                                 accept="application/pdf,.pdf"
                                 class="block w-full rounded-xl border border-outline-glass bg-white px-3 py-2 text-xs"
                                 @change="chooseFile"
@@ -174,6 +183,15 @@ function badgeVariant(
                     </tr>
                 </tbody>
             </DataTable>
+            <Pagination
+                v-if="pagination"
+                :current-page="pagination.current_page"
+                :last-page="pagination.last_page"
+                :total="pagination.total"
+                :per-page="pagination.per_page"
+                :base-url="route('bank-statements.index')"
+                :query-params="{}"
+            />
         </div>
     </AppLayout>
 </template>

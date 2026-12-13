@@ -394,7 +394,7 @@ export function useMovementDraft(props: MovementDraftProps) {
     });
 
     function isOutOfStockError(row: Row): boolean {
-        if (!removesStock.value) {
+        if (!removesStock.value || !findItem(row.item_id)) {
             return false;
         }
         return Number(row.quantity || 0) > displayedQuantity(row);

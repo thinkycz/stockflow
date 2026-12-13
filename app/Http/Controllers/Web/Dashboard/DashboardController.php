@@ -96,7 +96,7 @@ class DashboardController
             ->where('store_items.store_id', $storeId)
             ->sum(DB::raw('store_items.quantity * items.purchase_price'));
 
-        $itemsInStore = StoreItem::query()->where('store_id', $storeId)->with('item')->get();
+        $itemsInStore = StoreItem::query()->where('store_id', $storeId)->get(['item_id', 'quantity']);
 
         $lowStockCount = 0;
         $predictions = $inventoryService->predictionsForStore($activeStore, $itemsInStore);

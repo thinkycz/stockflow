@@ -15,7 +15,7 @@ import Label from '@/components/ui/Label.vue';
 import MovementTypeBadge from '@/features/stock-movements/components/MovementTypeBadge.vue';
 import Select from '@/components/ui/Select.vue';
 import StoreContextIndicator from '@/components/ui/StoreContextIndicator.vue';
-import { formatMoney, formatNumber } from '@/lib/format';
+import { formatMoney, formatStockQuantity } from '@/lib/format';
 import {
     useMovementDraft,
     type MovementDraftProps,
@@ -278,7 +278,7 @@ const {
                                     <span
                                         class="font-semibold text-on-surface"
                                         >{{
-                                            formatNumber(totals.quantity)
+                                            formatStockQuantity(totals.quantity)
                                         }}</span
                                     >
                                     {{ t('stock_movements.summary.quantity') }}
@@ -382,7 +382,7 @@ const {
                                 <td class="text-right text-on-surface-variant">
                                     {{
                                         findItem(row.item_id)
-                                            ? formatNumber(
+                                            ? formatStockQuantity(
                                                   displayedQuantity(row),
                                               )
                                             : '—'
@@ -393,7 +393,7 @@ const {
                                         v-model="row.quantity"
                                         type="number"
                                         step="0.001"
-                                        min="1"
+                                        min="0.001"
                                         :invalid="isOutOfStockError(row)"
                                         required
                                     />
@@ -411,7 +411,11 @@ const {
                                     v-if="isOutgoingTransfer"
                                     class="text-right text-on-surface-variant"
                                 >
-                                    {{ formatNumber(remainingQuantity(row)) }}
+                                    {{
+                                        formatStockQuantity(
+                                            remainingQuantity(row),
+                                        )
+                                    }}
                                 </td>
                                 <td
                                     v-if="isAdjustmentMode"
@@ -422,7 +426,7 @@ const {
                                             : 'text-rose-600'
                                     "
                                 >
-                                    {{ formatNumber(difference(row)) }}
+                                    {{ formatStockQuantity(difference(row)) }}
                                 </td>
                                 <td v-if="isAdjustmentMode">
                                     <Select

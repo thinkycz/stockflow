@@ -27,7 +27,12 @@ import { formatCzechDateTime } from '@/composables/useCzechDate';
 import { useRoute } from '@/composables/useRoute';
 import { useDialog } from '@/composables/useDialog';
 import { withActionErrorToast } from '@/lib/action-errors';
-import { formatDateTime, formatMoney, formatNumber } from '@/lib/format';
+import {
+    formatDateTime,
+    formatMoney,
+    formatNumber,
+    formatStockQuantity,
+} from '@/lib/format';
 
 type MovementRow = {
     id: number;
@@ -223,7 +228,9 @@ async function destroyStore(): Promise<void> {
                 />
                 <MetricCard
                     :title="t('stores.metrics.received_quantity')"
-                    :value="metrics.total_received_quantity"
+                    :value="
+                        formatStockQuantity(metrics.total_received_quantity)
+                    "
                 />
                 <MetricCard
                     :title="t('stores.metrics.received_value')"
@@ -271,7 +278,7 @@ async function destroyStore(): Promise<void> {
                                 {{ row.item_sku ?? '—' }}
                             </td>
                             <td class="text-right font-semibold">
-                                {{ row.quantity }}
+                                {{ formatStockQuantity(row.quantity) }}
                             </td>
                             <td class="text-right">
                                 {{ formatMoney(row.total_value) }}
@@ -369,7 +376,7 @@ async function destroyStore(): Promise<void> {
                             <td
                                 class="text-right font-semibold text-on-surface"
                             >
-                                {{ row.total_quantity }}
+                                {{ formatStockQuantity(row.total_quantity) }}
                             </td>
                             <td class="text-right text-on-surface-variant">
                                 {{ formatMoney(row.total_value) }}
@@ -436,7 +443,9 @@ async function destroyStore(): Promise<void> {
                             <td
                                 class="text-right font-semibold text-on-surface"
                             >
-                                {{ movement.total_quantity }}
+                                {{
+                                    formatStockQuantity(movement.total_quantity)
+                                }}
                             </td>
                             <td class="text-right text-on-surface-variant">
                                 {{ formatMoney(movement.total_value) }}

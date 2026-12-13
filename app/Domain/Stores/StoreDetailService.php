@@ -52,7 +52,9 @@ class StoreDetailService
                 'type' => $movement->getType()->value,
                 'display_label_key' => $movement->getDisplayLabelKey(),
                 'note' => $movement->getNote(),
-                'total_quantity' => $movement->getTotalQuantity(),
+                'total_quantity' => $items === [] ? $movement->getTotalQuantity() : \round($movement->getMovementItems()->sum(
+                    static fn(StockMovementItem $line): float|int => \abs($line->getQuantityDifference() ?? $line->getQuantity() ?? 0),
+                ), 3),
                 'total_value' => $movement->getTotalValue(),
                 'created_by' => $movement->getCreator()?->getEmail(),
                 'created_at' => $movement->getCreatedAt()->toJSON(),
@@ -137,7 +139,7 @@ class StoreDetailService
             'metrics' => [
                 'total_transfer_out_movements' => (clone $outgoing)->count(),
                 'total_transfer_out_value' => Typer::parseFloat((clone $outgoing)->sum('total_value')),
-                'total_received_quantity' => Typer::parseInt((clone $incoming)->sum('total_quantity')),
+                'total_received_quantity' => \round(\array_sum(\array_column($itemsReceived, 'total_quantity')), 3),
                 'total_received_value' => Typer::parseFloat((clone $incoming)->sum('total_value')),
             ],
             'inventory' => $inventory,

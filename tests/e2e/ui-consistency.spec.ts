@@ -70,3 +70,25 @@ test('representative pages keep consistent headings and do not overflow on mobil
         ).toBe(true);
     }
 });
+
+test('tablet layouts leave space for the sidebar and translated controls', async ({
+    page,
+}) => {
+    await login(page);
+    for (const width of [768, 1024]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const path of [
+            '/recipes',
+            '/workers',
+            '/inventory-counts',
+            '/income-expenses/recurring-expenses',
+        ]) {
+            await page.goto(path);
+            await expect(page.locator('main h1').first()).toBeVisible();
+            expect(
+                await page.evaluate(() => document.documentElement.scrollWidth),
+                path,
+            ).toBeLessThanOrEqual(width);
+        }
+    }
+});

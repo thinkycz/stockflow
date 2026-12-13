@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUpdated, ref } from 'vue';
+import { ref, watch } from 'vue';
 import { cn } from '@/lib/utils';
 import LoadingState from '@/components/ui/LoadingState.vue';
 
@@ -47,7 +47,14 @@ function labelCells(
             const generated = cell.dataset.generatedLabel === 'true';
             const label = labels[column] ?? '';
 
-            if ((!cell.hasAttribute('data-label') || generated) && label) {
+            if (generated && !label) {
+                delete cell.dataset.label;
+                delete cell.dataset.generatedLabel;
+            } else if (
+                (!cell.hasAttribute('data-label') || generated) &&
+                label &&
+                cell.dataset.label !== label
+            ) {
                 cell.dataset.label = label;
                 cell.dataset.generatedLabel = 'true';
             }
@@ -57,9 +64,7 @@ function labelCells(
     }
 }
 
-async function syncMobileLabels(): Promise<void> {
-    await nextTick();
-
+function syncMobileLabels(): void {
     const labels = headerLabels();
     if (!table.value || labels.length === 0) return;
 
@@ -72,8 +77,36 @@ async function syncMobileLabels(): Promise<void> {
     }
 }
 
-onMounted(syncMobileLabels);
-onUpdated(syncMobileLabels);
+// Keep labels available for all viewports and print. Ordinary edits inside
+// body cells cannot change the mapping between headers and columns.
+watch(
+    table,
+    (element, _, onCleanup) => {
+        if (!element) return;
+        syncMobileLabels();
+        const observer = new MutationObserver((mutations) => {
+            if (
+                mutations.some(
+                    ({ target, type }) =>
+                        element.tHead?.contains(target) ||
+                        type === 'attributes' ||
+                        target === element ||
+                        target instanceof HTMLTableSectionElement ||
+                        target instanceof HTMLTableRowElement,
+                )
+            )
+                syncMobileLabels();
+        });
+        observer.observe(element, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+            attributeFilter: ['colspan'],
+        });
+        onCleanup(() => observer.disconnect());
+    },
+    { flush: 'post' },
+);
 </script>
 
 <template>

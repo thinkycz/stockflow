@@ -115,7 +115,7 @@ class StockMovementValidity
     }
 
     /**
-     * Per-row quantity validation rules (integer, 1..999999).
+     * Per-row quantity validation rules (0.001 to 999999999.999).
      */
     public function rowQuantity(): Validity
     {
@@ -123,7 +123,7 @@ class StockMovementValidity
     }
 
     /**
-     * Per-row quantity after validation rules (integer, 0..999999).
+     * Per-row quantity after validation rules (0 to 999999999.999).
      */
     public function rowQuantityAfter(): Validity
     {

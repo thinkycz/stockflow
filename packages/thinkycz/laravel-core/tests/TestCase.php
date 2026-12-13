@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Thinkycz\LaravelCore\Tests;
 
-use Orchestra\Testbench\Concerns\CreatesApplication;
+use Orchestra\Testbench\TestCase as OrchestraTestCase;
 
-abstract class TestCase extends \Orchestra\Testbench\TestCase
+abstract class TestCase extends OrchestraTestCase
 {
-    use CreatesApplication;
 }

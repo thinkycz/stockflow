@@ -40,3 +40,20 @@
   ad-hoc classes. Height and overflow classes may remain content-specific.
 - Use `Badge` for compact semantic status or category labels. Specialized
   domain badges such as movement types retain their dedicated components.
+
+## Staff and administration workflows
+
+- Use the `PageHeader` filters slot for a full-width search and filter toolbar.
+  Keep the primary action alongside the title. Preserve filters in pagination
+  links and reset the page when changing a filter.
+- Render physical quantities with `formatStockQuantity`. Use
+  `formatSignedNumber` for explicitly signed deltas and `formatNumber` for
+  counts. Movement inputs accept increments of 0.001.
+- Use the shared `Modal` for stacked confirmations. Only the top dialog
+  handles Escape and Tab. Place persistent controls in the footer and allow
+  the body to scroll.
+- Tables derive responsive labels from the first header row, including
+  colspan offsets. Explicit `data-label` values take precedence. Check
+  mobile cards, desktop totals and print before changing the mapping.
+- Check 768 px with the sidebar present, especially with Czech and Slovak
+  labels. Use screen-only styling to scale down fixed-size print previews.

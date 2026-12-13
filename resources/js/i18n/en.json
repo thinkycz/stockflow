@@ -41,6 +41,7 @@
         "main": "Main navigation"
     },
     "store_switcher": {
+        "failed": "Could not switch stores. Check the active store and try again.",
         "label": "Active store",
         "warehouse": "Warehouse"
     },

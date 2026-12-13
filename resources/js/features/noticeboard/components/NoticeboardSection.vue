@@ -107,17 +107,9 @@ const {
                 v-if="noticeboard.cards.length === 0"
                 :title="t('noticeboard.empty.title')"
                 :description="t('noticeboard.empty.description')"
-            >
-                <template
-                    v-if="noticeboard.filters.status === 'active'"
-                    #action
-                >
-                    <Button @click="openCreate">
-                        <Plus :size="14" />
-                        {{ t('noticeboard.add') }}
-                    </Button>
-                </template>
-            </EmptyState>
+                density="compact"
+                icon="inbox"
+            />
 
             <div
                 v-else

@@ -69,9 +69,15 @@ for (const viewport of ['desktop', 'mobile'] as const) {
             exact: true,
         });
         await expect(confirmation).toContainText('2098');
-        await confirmation
-            .getByRole('button', { name: 'Cancel', exact: true })
-            .click();
+        if (viewport === 'desktop') {
+            await page.keyboard.press('Escape');
+            await expect(confirmation).toBeHidden();
+            await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
+        } else {
+            await confirmation
+                .getByRole('button', { name: 'Cancel', exact: true })
+                .click();
+        }
         await expect(modal.getByText('Selected 2 of 12')).toBeVisible();
 
         // A validation failure from the real server must keep the complete selection.

@@ -333,10 +333,11 @@ function logout(): void {
                     :key="item.key"
                     :href="item.href"
                     :data-testid="`nav-item-${item.key}`"
+                    :aria-current="item.active ? 'page' : undefined"
                     :class="[
-                        'flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition',
+                        'flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-semibold transition',
                         item.active
-                            ? 'bg-surface-container-lowest text-primary shadow-[inset_0_0_0_1px_rgba(15,23,42,0.06)]'
+                            ? 'bg-surface-container-lowest text-primary shadow-[inset_3px_0_0_var(--color-primary)]'
                             : 'text-on-surface-variant hover:bg-surface-container-low',
                     ]"
                 >

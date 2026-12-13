@@ -338,7 +338,7 @@ async function cancelDraft(): Promise<void> {
 
             <Card v-if="props.store" padded>
                 <div
-                    class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                    class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between"
                 >
                     <div class="flex items-start gap-3">
                         <span
@@ -361,7 +361,7 @@ async function cancelDraft(): Promise<void> {
                         type="date"
                         :max="props.default_counted_on"
                         :disabled="submitting"
-                        class="w-full sm:w-48"
+                        class="w-full xl:w-48"
                     />
                 </div>
             </Card>

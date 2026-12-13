@@ -99,12 +99,12 @@ const {
                     <Card
                         v-for="status in statuses"
                         :key="status"
-                        class="flex items-center justify-between"
+                        class="min-w-0"
                         padded
                     >
                         <div>
                             <p
-                                class="text-xs font-semibold uppercase tracking-wider text-on-surface-variant"
+                                class="text-xs font-semibold wrap-anywhere text-on-surface-variant"
                             >
                                 {{
                                     t(
@@ -116,19 +116,6 @@ const {
                                 {{ statusCounts[status] }}
                             </p>
                         </div>
-                        <Badge
-                            :variant="
-                                status === 'active'
-                                    ? 'success'
-                                    : status === 'upcoming'
-                                      ? 'warning'
-                                      : 'neutral'
-                            "
-                        >
-                            {{
-                                t(`income_expenses.recurring.status.${status}`)
-                            }}
-                        </Badge>
                     </Card>
                 </div>
 

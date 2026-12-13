@@ -14,7 +14,7 @@ import { useBoundLocale } from '@/composables/useBoundLocale';
 import { useRoute } from '@/composables/useRoute';
 import { useDialog } from '@/composables/useDialog';
 import { withActionErrorToast } from '@/lib/action-errors';
-import { formatMoney, formatNumber } from '@/lib/format';
+import { formatMoney, formatStockQuantity } from '@/lib/format';
 
 type ItemRow = {
     id: number;
@@ -181,7 +181,7 @@ async function destroyItem(item: ItemRow): Promise<void> {
                             <td
                                 class="text-right font-semibold text-on-surface"
                             >
-                                {{ formatNumber(item.total_quantity) }}
+                                {{ formatStockQuantity(item.total_quantity) }}
                             </td>
                             <td class="text-right text-on-surface-variant">
                                 {{ formatMoney(item.purchase_price) }}

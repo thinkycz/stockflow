@@ -21,7 +21,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import MovementTypeBadge from '@/features/stock-movements/components/MovementTypeBadge.vue';
 import MetricCard from '@/components/ui/MetricCard.vue';
 import { useBoundLocale } from '@/composables/useBoundLocale';
-import { formatDateTime, formatMoney, formatNumber } from '@/lib/format';
+import { formatDateTime, formatMoney, formatStockQuantity } from '@/lib/format';
 
 type MovementRow = {
     id: number;
@@ -143,7 +143,7 @@ useBoundLocale();
             <div class="grid gap-4 sm:grid-cols-3">
                 <MetricCard
                     :title="t('items.columns.quantity')"
-                    :value="formatNumber(item.total_quantity)"
+                    :value="formatStockQuantity(item.total_quantity)"
                     :description="item.unit ?? undefined"
                 />
                 <MetricCard
@@ -219,7 +219,7 @@ useBoundLocale();
                                     </span>
                                 </td>
                                 <td class="text-right font-semibold">
-                                    {{ formatNumber(row.quantity) }}
+                                    {{ formatStockQuantity(row.quantity) }}
                                 </td>
                             </tr>
                         </tbody>
@@ -286,10 +286,12 @@ useBoundLocale();
                             >
                                 {{
                                     movement.type === 'adjustment'
-                                        ? formatNumber(
+                                        ? formatStockQuantity(
                                               movement.quantity_difference ?? 0,
                                           )
-                                        : formatNumber(movement.quantity ?? 0)
+                                        : formatStockQuantity(
+                                              movement.quantity ?? 0,
+                                          )
                                 }}
                             </td>
                             <td class="text-xs text-on-surface-variant">

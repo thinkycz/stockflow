@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
+import { showErrorToast } from '@/composables/useClientToast';
 import { Building2, ChevronDown } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from '@/composables/useRoute';
 import { useSharedProps } from '@/composables/useSharedProps';
@@ -17,19 +18,7 @@ const { t } = useI18n();
 const route = useRoute();
 const { activeStore, availableStores } = useSharedProps();
 
-const selectedId = ref<string>(
-    activeStore.value !== null ? String(activeStore.value.id) : '',
-);
-
-// Reconcile the local selection with the server-confirmed active store
-// whenever the shared prop changes (e.g. after a successful switch, after
-// navigation, or when the resolver falls back to a different store).
-watch(
-    () => activeStore.value?.id,
-    (id) => {
-        selectedId.value = id === undefined ? '' : String(id);
-    },
-);
+const selectedId = computed(() => String(activeStore.value?.id ?? ''));
 
 const options = computed(() =>
     availableStores.value.map((store) => ({
@@ -53,12 +42,11 @@ function onChange(event: Event): void {
     const previous =
         activeStore.value !== null ? String(activeStore.value.id) : '';
     if (next === '' || next === previous || switching.value) {
-        selectedId.value = previous;
+        target.value = previous;
         return;
     }
 
-    // Optimistically reflect the user's choice immediately.
-    selectedId.value = next;
+    target.value = previous;
     switching.value = true;
 
     // Persist first, then make a fresh GET visit so page-specific state is
@@ -66,7 +54,12 @@ function onChange(event: Event): void {
     // must be removed because it takes precedence over the persisted choice.
     window.axios
         .post(route('stores.switch'), { store_id: Number(next) })
-        .then(() => {
+        .then(({ data }) => {
+            if (data?.active_store?.id !== Number(next)) {
+                switching.value = false;
+                showErrorToast(t('store_switcher.failed'));
+                return;
+            }
             router.visit(storeSwitchRefreshUrl(window.location.href), {
                 method: 'get',
                 replace: true,
@@ -74,12 +67,14 @@ function onChange(event: Event): void {
                 preserveState: false,
                 onFinish: () => {
                     switching.value = false;
+                    if (String(activeStore.value?.id) !== next) {
+                        showErrorToast(t('store_switcher.failed'));
+                    }
                 },
             });
         })
         .catch(() => {
-            // Revert to the previous store on error.
-            selectedId.value = previous;
+            showErrorToast(t('store_switcher.failed'));
             switching.value = false;
         });
 }

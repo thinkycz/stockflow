@@ -41,7 +41,7 @@ use Thinkycz\LaravelCore\Support\Typer;
     ])->assertRedirect();
     \assertInertiaFlash($response, 'error', \__('The bank statement could not be queued. Retry it from the import page.'));
 
-    $statement = Typer::assertInstance(BankStatement::query()->sole(), BankStatement::class);
+    $statement = Typer::assertInstance(BankStatement::query()->where('user_id', $admin->getKey())->sole(), BankStatement::class);
     \expect($statement->getStatus())->toBe(BankStatementStatusEnum::FAILED)
         ->and($statement->getLastError())->toBe('queue_dispatch_failed');
     Storage::disk(FilesystemDiskEnum::Private->value)->assertExists($statement->getOriginalPath());
@@ -64,7 +64,7 @@ use Thinkycz\LaravelCore\Support\Typer;
 
     \expect($statement->fresh()?->getStatus())->toBe(BankStatementStatusEnum::FAILED)
         ->and($statement->fresh()?->getLastError())->toBe('queue_dispatch_failed')
-        ->and(BankStatement::query()->count())->toBe(1);
+        ->and(BankStatement::query()->where('user_id', $admin->getKey())->count())->toBe(1);
 });
 
 \test('admin uploads one real PDF privately and exact duplicates reuse the existing import', function (): void {
@@ -81,8 +81,8 @@ use Thinkycz\LaravelCore\Support\Typer;
     $this->withSession(\activeStoreSession($otherStore));
     $duplicate = $this->be($admin, 'users')->post('/bank-statements', ['document' => $pdf()]);
 
-    \expect(BankStatement::query()->count())->toBe(1);
-    $statement = Typer::assertInstance(BankStatement::query()->first(), BankStatement::class);
+    \expect(BankStatement::query()->where('user_id', $admin->getKey())->count())->toBe(1);
+    $statement = Typer::assertInstance(BankStatement::query()->where('user_id', $admin->getKey())->first(), BankStatement::class);
     $duplicate->assertRedirect('/bank-statements/' . $statement->getKey())
         ->assertSessionHas('active_store_id', $store->getKey());
     Storage::disk(FilesystemDiskEnum::Private->value)->assertExists($statement->getOriginalPath());
@@ -243,4 +243,13 @@ use Thinkycz\LaravelCore\Support\Typer;
     $own = BankStatement::factory()->forStore($store)->create();
     $this->be($limited, 'users')->delete('/bank-statements/' . $own->getKey())->assertRedirect();
     $this->post('/bank-statements/' . $own->getKey() . '/recommend')->assertRedirect();
+});
+
+\test('older bank statements remain reachable in stable active-store order', function (): void {
+    [$admin] = \createIsolatedUserWithWarehouse();
+    $store = Store::factory()->create(['user_id' => $admin->getKey()]);
+    $first = BankStatement::factory()->forStore($store)->create(['created_at' => \now()->subDay()]);
+    BankStatement::factory()->forStore($store)->count(50)->create();
+    $this->withSession(\activeStoreSession($store))->be($admin, 'users')->get('/bank-statements?page=2')
+        ->assertInertia(static fn($page) => $page->has('statements', 1)->where('pagination.total', 51)->where('statements.0.id', $first->getKey()));
 });

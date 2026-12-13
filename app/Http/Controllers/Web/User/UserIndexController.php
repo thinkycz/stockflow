@@ -14,13 +14,7 @@ use Thinkycz\LaravelCore\Support\Typer;
 
 class UserIndexController
 {
-    /**
-     * Page size hint required by the web index controller architecture test.
-     *
-     * The Users list is bounded by the number of accounts an admin has
-     * provisioned; pagination is not exposed.
-     */
-    public const int TAKE = 1000;
+    public const int TAKE = 50;
 
     /**
      * Render the user management page.
@@ -41,25 +35,20 @@ class UserIndexController
             });
         }
 
-        $rows = $query->take(self::TAKE)->get()->map(static function (User $user): array {
-            $storeName = null;
+        $paginator = $query->orderBy('id')->paginate(self::TAKE);
+        $stores = Store::query();
+        Store::scopeForUser($stores, $admin);
+        $storeNames = $stores->whereIn('id', $paginator->getCollection()->map(
+            static fn(User $user): int|null => $user->getAssignedStoreId(),
+        )->filter()->unique()->all())->pluck('name', 'id');
 
-            if ($user->getAssignedStoreId() !== null) {
-                $storeLookup = Store::query();
-                Store::scopeForUser($storeLookup, $user->getParentUserId() ?? $user->getKey());
-                $store = $storeLookup->whereKey($user->getAssignedStoreId())->first();
-
-                if ($store instanceof Store) {
-                    $storeName = $store->getName();
-                }
-            }
-
+        $rows = $paginator->getCollection()->map(static function (User $user) use ($storeNames): array {
             return [
                 'id' => $user->getKey(),
                 'email' => $user->getEmail(),
                 'is_admin' => $user->isAdmin(),
                 'assigned_store_id' => $user->getAssignedStoreId(),
-                'assigned_store_name' => $storeName,
+                'assigned_store_name' => $user->getAssignedStoreId() === null ? null : $storeNames->get($user->getAssignedStoreId()),
                 'parent_user_id' => $user->getParentUserId(),
                 'created_at' => $user->getCreatedAt()->toJSON(),
             ];
@@ -67,6 +56,12 @@ class UserIndexController
 
         return Inertia::render('users/Index', [
             'users' => $rows,
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
             'filters' => [
                 'search' => $search,
             ],

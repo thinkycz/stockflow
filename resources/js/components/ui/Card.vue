@@ -17,8 +17,8 @@ withDefaults(
     <section
         :class="
             cn(
-                'rounded-2xl border border-outline-glass bg-surface-container-lowest shadow-sm',
-                padded ? 'p-6' : '',
+                'rounded-2xl border border-outline-glass bg-surface-container-lowest',
+                padded ? 'p-4 sm:p-6' : '',
                 $props.class,
             )
         "

@@ -144,3 +144,18 @@ use App\Models\StoreItem;
     $response->assertJsonPath('props.active_store.name', $retail->getName());
     \expect($response->json('props.active_store'))->not->toHaveKey('quantity');
 });
+
+\test('item detail preserves fractional movement quantities and signed differences', function (): void {
+    [$user, $warehouse] = \createIsolatedUserWithWarehouse();
+    $item = Item::factory()->create(['user_id' => $user->getKey()]);
+    $movement = StockMovement::factory()->create(['user_id' => $user->getKey(), 'store_id' => $warehouse->getKey(), 'type' => 'adjustment']);
+    StockMovementItem::factory()->create([
+        'stock_movement_id' => $movement->getKey(), 'item_id' => $item->getKey(),
+        'quantity' => '0.125', 'quantity_before' => '1.375', 'quantity_after' => '1.25', 'quantity_difference' => '-0.125',
+    ]);
+    $this->be($user, 'users')->get('/items/' . $item->getKey(), $this->inertiaHeaders())
+        ->assertOk()->assertJsonPath('props.movements.0.quantity', 0.125)
+        ->assertJsonPath('props.movements.0.quantity_before', 1.375)
+        ->assertJsonPath('props.movements.0.quantity_after', 1.25)
+        ->assertJsonPath('props.movements.0.quantity_difference', -0.125);
+});

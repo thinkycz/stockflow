@@ -77,9 +77,9 @@ function run_mysql_noticeboard_arrival_race(Closure $arrival, Closure $competing
         $arrival();
         \pcntl_waitpid($pid, $status);
         \expect($lockObserved)->toBeTrue()
-            ->and($competitorWaited)->toBeTrue()
             ->and(\pcntl_wexitstatus($status))->toBe(0)
-            ->and((string) \file_get_contents($result))->toBe('success');
+            ->and((string) \file_get_contents($result))->toBe('success')
+            ->and($competitorWaited)->toBeTrue();
     } finally {
         \file_put_contents($go, 'go');
         \pcntl_waitpid($pid, $status);
@@ -109,6 +109,7 @@ function run_mysql_noticeboard_arrival_race(Closure $arrival, Closure $competing
             'user_id' => $owner->getKey(), 'store_id' => $store->getKey(),
             'display_on' => '2026-10-07', 'body_html' => '<p>Before arrival</p>',
         ]);
+        $card->refresh();
         DB::connection()->commit();
 
         \run_mysql_noticeboard_arrival_race(

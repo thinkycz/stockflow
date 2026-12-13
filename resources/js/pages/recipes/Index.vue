@@ -94,7 +94,7 @@ watch([query, category], () => {
             </header>
 
             <section
-                class="grid gap-4 rounded-2xl border border-outline-glass bg-primary/4 p-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_18rem]"
+                class="grid gap-4 rounded-2xl border border-outline-glass bg-primary/4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_18rem]"
             >
                 <RecipeQuickLookup v-model="query" :entries="lookup" />
                 <RecipeCategoryBrowser
@@ -123,7 +123,7 @@ watch([query, category], () => {
                         >{{ group.recipes.length }}</span
                     >
                 </div>
-                <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div class="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
                     <Link
                         v-for="recipe in group.recipes"
                         :key="recipe.key"
@@ -138,7 +138,7 @@ watch([query, category], () => {
                         />
                         <div class="min-w-0 flex-1">
                             <h3
-                                class="text-sm leading-5 font-bold text-on-surface group-hover:text-primary"
+                                class="text-sm leading-5 font-bold wrap-anywhere text-on-surface group-hover:text-primary"
                             >
                                 {{ recipe.name }}
                             </h3>

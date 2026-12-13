@@ -46,7 +46,7 @@ async function capture(
 ): Promise<void> {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({
-        path: `output/playwright/${filename}.png`,
+        path: test.info().outputPath(`${filename}.png`),
         fullPage,
         animations: 'disabled',
     });
@@ -919,12 +919,12 @@ test('Czech sweetness guidance handles the screenshot case, multiple sweeteners 
     ).toBeVisible();
     await capture(page, 'recipes-sweetness-cs-desktop');
     await guidance.screenshot({
-        path: 'output/playwright/recipes-sweetness-cs-detail.png',
+        path: test.info().outputPath('recipes-sweetness-cs-detail.png'),
     });
     await page.setViewportSize({ width: 320, height: 740 });
     await capture(page, 'recipes-sweetness-cs-small-mobile');
     await guidance.screenshot({
-        path: 'output/playwright/recipes-sweetness-cs-mobile-detail.png',
+        path: test.info().outputPath('recipes-sweetness-cs-mobile-detail.png'),
     });
     await noOverflow(page);
     await count

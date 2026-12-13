@@ -130,3 +130,15 @@ use Thinkycz\LaravelCore\Support\Resolver;
     $disk->assertMissing($marker);
     $disk->assertMissing($path);
 })->with([false, true]);
+
+\test('retry requested during review cannot revoke a concurrent confirmation', function (): void {
+    Queue::fake();
+    [$user] = \createIsolatedUserWithWarehouse();
+    $store = Store::factory()->create(['user_id' => $user->getKey()]);
+    $bank = BankStatement::factory()->forStore($store)->create(['status' => 'review']);
+    $service = new BankStatementService();
+    $service->confirm($bank, $user);
+    \expect(fn() => $service->retry($bank, $user))->toThrow(InvalidArgumentException::class)
+        ->and($bank->fresh()->getStatus())->toBe(BankStatementStatusEnum::CONFIRMED);
+    Queue::assertNothingPushed();
+});

@@ -41,6 +41,7 @@
         "main": "Hlavní navigace"
     },
     "store_switcher": {
+        "failed": "Prodejnu se nepodařilo přepnout. Zkontrolujte aktivní prodejnu a zkuste to znovu.",
         "label": "Aktivní prodejna",
         "warehouse": "Sklad"
     },

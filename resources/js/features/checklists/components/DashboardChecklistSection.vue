@@ -8,6 +8,7 @@ import Checkbox from '@/components/ui/Checkbox.vue';
 import Label from '@/components/ui/Label.vue';
 import Select from '@/components/ui/Select.vue';
 import { useRoute } from '@/composables/useRoute';
+import { formatDate } from '@/lib/format';
 import { withActionErrorToast } from '@/lib/action-errors';
 
 export type ChecklistDashboardItem = {
@@ -91,6 +92,9 @@ function toggle(
             onFinish: () => {
                 pendingItem.value = null;
             },
+            onCancel: () => {
+                completionState[item.id] = item.completed;
+            },
             onError: () => {
                 completionState[item.id] = item.completed;
             },
@@ -110,7 +114,7 @@ function toggle(
                 <p class="text-xs text-on-surface-variant">
                     {{
                         t('checklists.dashboard_subtitle', {
-                            date: checklists.date,
+                            date: formatDate(checklists.date),
                         })
                     }}
                 </p>
@@ -158,6 +162,17 @@ function toggle(
                             </p>
                         </div>
                     </div>
+                    <span
+                        v-if="checklists.shifts[shiftName].items.length"
+                        class="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-primary"
+                    >
+                        {{
+                            checklists.shifts[shiftName].items.filter(
+                                (item) => item.completed,
+                            ).length
+                        }}
+                        / {{ checklists.shifts[shiftName].items.length }}
+                    </span>
                     <CheckCircle2
                         v-if="
                             checklists.shifts[shiftName].status === 'completed'
@@ -182,7 +197,6 @@ function toggle(
                         :options="workerOptions"
                         :placeholder="t('checklists.select_worker')"
                         :disabled="!checklists.editable"
-                        density="compact"
                     />
                     <ul class="divide-y divide-outline-glass">
                         <li
@@ -193,10 +207,10 @@ function toggle(
                             <Checkbox
                                 :id="`checklist-item-${item.id}`"
                                 v-model="completionState[item.id]"
-                                class="mt-0.5 shrink-0"
+                                class="size-5 shrink-0 accent-primary"
                                 :disabled="
                                     !checklists.editable ||
-                                    pendingItem === item.id ||
+                                    pendingItem !== null ||
                                     (!item.completed &&
                                         !selectedWorkers[shiftName])
                                 "
@@ -204,7 +218,7 @@ function toggle(
                             />
                             <label
                                 :for="`checklist-item-${item.id}`"
-                                class="min-w-0 text-sm text-on-surface"
+                                class="min-w-0 flex-1 text-sm text-on-surface"
                             >
                                 <span
                                     :class="

@@ -178,6 +178,7 @@ use Illuminate\Support\Facades\DB;
         ->assertJsonPath('props.items_received.0.item_id', $item->getKey())
         ->assertJsonPath('props.items_received.0.movements_count', 2)
         ->assertJsonPath('props.items_received.0.total_quantity', 0.5)
+        ->assertJsonPath('props.metrics.total_received_quantity', 0.5)
         ->assertJsonPath('props.items_received.0.total_value', fn(float|int $value) => $value === 5 || $value === 5.0)
         ->assertJsonPath('props.metrics.total_received_value', fn(float|int $value) => $value === 5 || $value === 5.0);
     $this->get('/stores/' . $store->getKey() . '?page=2', $this->inertiaHeaders())->assertOk()

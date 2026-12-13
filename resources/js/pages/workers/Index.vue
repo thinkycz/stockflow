@@ -8,13 +8,14 @@ import {
     RotateCcw,
     Trash2,
 } from '@lucide/vue';
-import { ref, watch } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
 import Button from '@/components/ui/Button.vue';
 import Badge from '@/components/ui/Badge.vue';
 import DataTable from '@/components/ui/DataTable.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
+import Pagination from '@/components/ui/Pagination.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import SearchFilter from '@/components/ui/SearchFilter.vue';
 import Select from '@/components/ui/Select.vue';
@@ -35,6 +36,12 @@ type WorkerRow = {
 };
 
 const props = defineProps<{
+    pagination: {
+        current_page: number;
+        last_page: number;
+        per_page: number;
+        total: number;
+    };
     workers: WorkerRow[];
     search: string;
     status: 'active' | 'archived' | 'all';
@@ -51,6 +58,9 @@ const searchTerm = ref<string>(props.search || '');
 const status = ref<'active' | 'archived' | 'all'>(props.status);
 const filtering = ref(false);
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
+onUnmounted(() => {
+    if (searchTimer !== null) clearTimeout(searchTimer);
+});
 
 watch([searchTerm, status], ([value, lifecycleStatus]) => {
     if (searchTimer !== null) {
@@ -110,30 +120,28 @@ function restoreWorker(worker: WorkerRow): void {
                 :subtitle="t('workers.subtitle')"
             >
                 <template #actions>
-                    <div
-                        class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-end"
-                    >
-                        <SearchFilter
-                            id="workers_search"
-                            v-model="searchTerm"
-                            :label="t('common.search')"
-                            :placeholder="t('workers.search_placeholder')"
-                            :busy="filtering"
-                            class="w-full sm:w-72"
-                        />
-                        <Select
-                            v-model="status"
-                            :options="statusOptions"
-                            :aria-label="t('workers.filters.label')"
-                            class="w-full sm:w-40"
-                        />
-                        <Link :href="route('workers.create')">
-                            <Button>
-                                <Plus :size="14" />
-                                {{ t('workers.add_worker') }}
-                            </Button>
-                        </Link>
-                    </div>
+                    <Link :href="route('workers.create')">
+                        <Button>
+                            <Plus :size="14" />
+                            {{ t('workers.add_worker') }}
+                        </Button>
+                    </Link>
+                </template>
+                <template #filters>
+                    <SearchFilter
+                        id="workers_search"
+                        v-model="searchTerm"
+                        :label="t('common.search')"
+                        :placeholder="t('workers.search_placeholder')"
+                        :busy="filtering"
+                        class="w-full sm:min-w-48 sm:flex-1"
+                    />
+                    <Select
+                        v-model="status"
+                        :options="statusOptions"
+                        :aria-label="t('workers.filters.label')"
+                        class="w-full sm:w-40"
+                    />
                 </template>
             </PageHeader>
 
@@ -260,6 +268,15 @@ function restoreWorker(worker: WorkerRow): void {
                         </tr>
                     </tbody>
                 </DataTable>
+                <Pagination
+                    v-if="pagination"
+                    :current-page="pagination.current_page"
+                    :last-page="pagination.last_page"
+                    :total="pagination.total"
+                    :per-page="pagination.per_page"
+                    :base-url="route('workers.index')"
+                    :query-params="{ search, status }"
+                />
             </section>
         </div>
     </AppLayout>

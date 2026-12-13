@@ -8,6 +8,7 @@ use App\Enums\StockMovementTypeEnum;
 use App\Models\InventorySession;
 use App\Models\InventorySessionItem;
 use App\Models\Item;
+use App\Models\OperationalActivity;
 use App\Models\StockMovementItem;
 use App\Models\StockMovementSequence;
 use App\Models\Store;
@@ -287,6 +288,9 @@ use Thinkycz\LaravelCore\Support\Config;
         ->and((float) StoreItem::query()->where('store_id', $store->getKey())->where('item_id', $item->getKey())->value('quantity'))->toBe(0.249);
 
     $service->reverseMovement($consumption, $user, 'Decimal regression');
+    \expect(OperationalActivity::query()->where('company_user_id', $user->getKey())->orderBy('id')->get()
+        ->map(static fn(OperationalActivity $activity): string => $activity->getFacts()['Slack total quantity'])->all())
+        ->toBe(['1.25', '0.25', '0.001', '0.001']);
     \expect((float) StoreItem::query()->where('store_id', $store->getKey())->where('item_id', $item->getKey())->value('quantity'))->toBe(0.25);
 });
 

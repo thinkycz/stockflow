@@ -201,3 +201,27 @@ test('noticeboard editor, preview, detail, filters and validation work together'
     await page.waitForURL(/status=expired/);
     await expect(page.getByText('No cards', { exact: true })).toBeVisible();
 });
+
+test('failed store switch keeps the confirmed store and explains the failure', async ({
+    page,
+}) => {
+    await page.goto('/login');
+    await page.getByLabel('Email').fill('test@test.com');
+    await page.getByLabel('Password', { exact: true }).fill('password');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.waitForURL(/\/dashboard$/);
+    const select = page.locator('aside select[aria-label="Active store"]');
+    const previous = await select.inputValue();
+    const next = await select
+        .locator('option:not(:checked)')
+        .first()
+        .getAttribute('value');
+    if (!next) throw new Error('Second store missing');
+    await page.route('**/stores/switch', (route) => route.abort());
+    await select.selectOption(next);
+    await expect(page.getByRole('alert')).toContainText(
+        'Could not switch stores',
+    );
+    await expect(select).toHaveValue(previous);
+    await expect(select).toBeEnabled();
+});

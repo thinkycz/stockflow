@@ -51,7 +51,7 @@ const selectId = computed(() => props.id ?? `select-${generatedId}`);
         :aria-describedby="props.describedBy"
         :class="
             cn(
-                'w-full rounded-xl border bg-white px-3 text-xs text-on-surface outline-none transition focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60',
+                'w-full rounded-xl border bg-white px-3 text-[13px] text-on-surface outline-none transition focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60',
                 props.density === 'compact' ? 'h-8' : 'h-10',
                 props.invalid
                     ? 'border-error-red focus-visible:border-error-red'

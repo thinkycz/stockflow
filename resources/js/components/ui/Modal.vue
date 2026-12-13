@@ -1,12 +1,10 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue';
-import { nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
+import { nextTick, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from '@/components/ui/Button.vue';
+import { registerModal } from '@/lib/modal-stack';
 import { cn } from '@/lib/utils';
-
-let bodyLockCount = 0;
-let originalBodyOverflow = '';
 
 const props = withDefaults(
     defineProps<{
@@ -43,34 +41,18 @@ const sizes = {
     lg: 'max-w-3xl',
     full: 'max-w-[calc(100vw-2rem)]',
 };
-let previousFocus: HTMLElement | null = null;
-let hasBodyLock = false;
-
-function lockBody(): void {
-    if (hasBodyLock) return;
-    if (bodyLockCount === 0) {
-        originalBodyOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-    }
-    bodyLockCount += 1;
-    hasBodyLock = true;
-}
-
-function unlockBody(): void {
-    if (!hasBodyLock) return;
-    bodyLockCount = Math.max(0, bodyLockCount - 1);
-    hasBodyLock = false;
-    if (bodyLockCount === 0)
-        document.body.style.overflow = originalBodyOverflow;
-}
-
 function focusable(): HTMLElement[] {
     if (panel.value === null) return [];
     return Array.from(
         panel.value.querySelectorAll<HTMLElement>(
             'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
         ),
-    ).filter((element) => !element.hasAttribute('hidden'));
+    ).filter(
+        (element) =>
+            element.tabIndex >= 0 &&
+            element.getClientRects().length > 0 &&
+            !element.closest('[inert]'),
+    );
 }
 
 function close(): void {
@@ -79,6 +61,7 @@ function close(): void {
 
 function onKeydown(e: KeyboardEvent): void {
     if (e.key === 'Escape' && props.open) {
+        e.preventDefault();
         close();
         return;
     }
@@ -91,7 +74,13 @@ function onKeydown(e: KeyboardEvent): void {
         }
         const first = elements[0];
         const last = elements[elements.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
+        if (
+            !panel.value?.contains(document.activeElement) ||
+            document.activeElement === panel.value
+        ) {
+            e.preventDefault();
+            (e.shiftKey ? last : first)?.focus();
+        } else if (e.shiftKey && document.activeElement === first) {
             e.preventDefault();
             last?.focus();
         } else if (!e.shiftKey && document.activeElement === last) {
@@ -101,35 +90,29 @@ function onKeydown(e: KeyboardEvent): void {
     }
 }
 
-onMounted(() => {
-    document.addEventListener('keydown', onKeydown);
-});
-
-onUnmounted(() => {
-    document.removeEventListener('keydown', onKeydown);
-
-    unlockBody();
-});
-
 watch(
     () => props.open,
-    (isOpen) => {
-        if (isOpen) {
-            previousFocus =
-                document.activeElement instanceof HTMLElement
-                    ? document.activeElement
-                    : null;
-            lockBody();
-            void nextTick(() => {
-                const autofocus =
-                    panel.value?.querySelector<HTMLElement>('[autofocus]');
-                (autofocus ?? focusable()[0] ?? panel.value)?.focus();
-            });
-        } else {
-            unlockBody();
-            previousFocus?.focus();
-            previousFocus = null;
-        }
+    (isOpen, _, onCleanup) => {
+        if (!isOpen) return;
+        const previousFocus =
+            document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : null;
+        const unregister = registerModal(onKeydown);
+        let active = true;
+        onCleanup(() => {
+            active = false;
+            if (unregister()) previousFocus?.focus({ preventScroll: true });
+        });
+        void nextTick(() => {
+            if (!active) return;
+            const elements = focusable();
+            (
+                elements.find((el) => el.hasAttribute('autofocus')) ??
+                elements[0] ??
+                panel.value
+            )?.focus({ preventScroll: true });
+        });
     },
     { immediate: true },
 );
@@ -156,7 +139,7 @@ watch(
                 tabindex="-1"
                 :class="
                     cn(
-                        'relative z-10 w-full max-w-lg rounded-2xl border border-outline-glass bg-surface-container-lowest shadow-xl',
+                        'relative z-10 flex max-h-[calc(100dvh-2rem)] flex-col w-full max-w-lg rounded-2xl border border-outline-glass bg-surface-container-lowest shadow-xl',
                         sizes[size],
                         $props.class,
                     )
@@ -164,7 +147,7 @@ watch(
             >
                 <div
                     v-if="title || $slots.header"
-                    class="flex items-center justify-between border-b border-outline-glass px-6 py-4"
+                    class="flex shrink-0 items-center justify-between gap-2 border-b border-outline-glass px-4 sm:px-6 py-4"
                 >
                     <slot name="header">
                         <h2
@@ -185,12 +168,19 @@ watch(
                         <X :size="16" />
                     </Button>
                 </div>
-                <div :class="cn('px-6 py-4', bodyClass)">
+                <div
+                    :class="
+                        cn(
+                            'min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4',
+                            bodyClass,
+                        )
+                    "
+                >
                     <slot />
                 </div>
                 <div
                     v-if="$slots.footer"
-                    class="flex items-center justify-end gap-3 border-t border-outline-glass px-6 py-4"
+                    class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-outline-glass px-4 sm:px-6 py-4"
                 >
                     <slot name="footer" />
                 </div>

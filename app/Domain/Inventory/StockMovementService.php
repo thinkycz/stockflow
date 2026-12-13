@@ -205,7 +205,7 @@ class StockMovementService
                 'total_value' => \round($totals['value'], 2),
             ]);
 
-            $this->notifyMovement($movement, $user, false, $type === StockMovementTypeEnum::TRANSFER);
+            $this->notifyMovement($movement, $user, $totals['quantity'], false, $type === StockMovementTypeEnum::TRANSFER);
 
             return $movement->fresh(['movementItems.item', 'store', 'sourceStore', 'creator']) ?? $movement;
         });
@@ -346,7 +346,10 @@ class StockMovementService
                 static fn(StockMovementItem $row): int => $row->getItemId(),
             );
 
+            $totalQuantity = BigDecimal::zero();
             foreach ($movementItems as $movementItem) {
+                $difference = $this->decimal(Typer::assertScalar($movementItem->getQuantityDifference()));
+                $totalQuantity = $totalQuantity->plus($difference->abs());
                 $item = $movementItem->getItem();
 
                 $before = $this->currentQuantity($destinationStore, $item);
@@ -377,7 +380,7 @@ class StockMovementService
                     'total' => -$movementItem->getTotal(),
                     'quantity_before' => $before,
                     'quantity_after' => $after,
-                    'quantity_difference' => (string) $this->decimal(Typer::assertScalar($movementItem->getQuantityDifference()))->negated(),
+                    'quantity_difference' => (string) $difference->negated(),
                     'adjustment_reason' => $movementItem->getAdjustmentReason()?->value,
                     'classification' => $movementItem->getClassification()?->value,
                 ]);
@@ -385,7 +388,7 @@ class StockMovementService
 
             $movement->update(['reversed_at' => Carbon::now()]);
 
-            $this->notifyMovement($reversal, $user, true, $type === StockMovementTypeEnum::TRANSFER);
+            $this->notifyMovement($reversal, $user, $totalQuantity, true, $type === StockMovementTypeEnum::TRANSFER);
 
             return $reversal->fresh(['movementItems.item', 'store', 'sourceStore', 'creator']) ?? $reversal;
         }, 3);
@@ -394,7 +397,7 @@ class StockMovementService
     /**
      * Dispatch one manual movement activity to every affected store channel.
      */
-    private function notifyMovement(StockMovement $movement, User $user, bool $reversed, bool $isTransfer): void
+    private function notifyMovement(StockMovement $movement, User $user, BigDecimal $quantity, bool $reversed, bool $isTransfer): void
     {
         $destinations = [];
         $sourceStore = $movement->getSourceStore();
@@ -426,7 +429,7 @@ class StockMovementService
             [
                 'Slack movement number' => $movement->getNumber(),
                 'Slack item count' => (string) $movement->getItemsCount(),
-                'Slack total quantity' => (string) $movement->getTotalQuantity(),
+                'Slack total quantity' => (string) $quantity->strippedOfTrailingZeros(),
                 'Slack total value' => \number_format($movement->getTotalValue(), 2, ',', ' ') . ' Kč',
             ],
         );

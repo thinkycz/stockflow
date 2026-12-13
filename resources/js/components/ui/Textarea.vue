@@ -42,7 +42,7 @@ withDefaults(
         :maxlength="$props.maxlength"
         :class="
             cn(
-                'w-full resize-y rounded-xl border bg-white px-3 py-2 text-xs text-on-surface outline-none transition placeholder:text-on-surface-variant/50 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20',
+                'w-full resize-y rounded-xl border bg-white px-3 py-2 text-[13px] text-on-surface outline-none transition placeholder:text-slate-500 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20',
                 $props.invalid
                     ? 'border-error-red focus-visible:border-error-red'
                     : 'border-outline-glass focus-visible:border-primary',

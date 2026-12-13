@@ -318,7 +318,13 @@ onMounted(async () => {
 @media screen {
     .print-root {
         margin-block: 20px;
+        max-width: 100%;
+        overflow-x: auto;
         box-shadow: 0 8px 40px rgb(52 76 40 / 12%);
+    }
+
+    .voucher-sheet {
+        zoom: min(1, calc(100vw / 190mm));
     }
 }
 

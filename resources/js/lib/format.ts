@@ -1,6 +1,38 @@
 import { formatDateInput, parseCzechDateInput } from '@/lib/date-input';
 import { getIntlLocale } from '@/i18n';
 
+const currency = {
+    style: 'currency',
+    currency: 'CZK',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+} as const;
+const money = new Intl.NumberFormat('cs-CZ', currency);
+const signedMoney = new Intl.NumberFormat('cs-CZ', {
+    ...currency,
+    signDisplay: 'exceptZero',
+});
+const numbers = new Map<string, Intl.NumberFormat>();
+
+function numberFormatter(
+    minimumFractionDigits: number,
+    maximumFractionDigits: number,
+    signed = false,
+): Intl.NumberFormat {
+    const locale = getIntlLocale();
+    const key = `${locale}:${minimumFractionDigits}:${maximumFractionDigits}:${signed}`;
+    let formatter = numbers.get(key);
+    if (!formatter) {
+        formatter = new Intl.NumberFormat(locale, {
+            minimumFractionDigits,
+            maximumFractionDigits,
+            signDisplay: signed ? 'exceptZero' : 'auto',
+        });
+        numbers.set(key, formatter);
+    }
+    return formatter;
+}
+
 export function formatMoney(value: number | string | null | undefined): string {
     if (
         value === null ||
@@ -9,44 +41,23 @@ export function formatMoney(value: number | string | null | undefined): string {
         !Number.isFinite(Number(value))
     )
         return '—';
-    return new Intl.NumberFormat('cs-CZ', {
-        style: 'currency',
-        currency: 'CZK',
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    }).format(Number(value));
+    return money.format(Number(value));
 }
 
 export function formatSignedMoney(value: number): string {
-    return new Intl.NumberFormat('cs-CZ', {
-        style: 'currency',
-        currency: 'CZK',
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-        signDisplay: 'exceptZero',
-    }).format(value);
+    return signedMoney.format(value);
 }
 
 export function formatNumber(value: number, fractionDigits = 0): string {
-    return new Intl.NumberFormat(getIntlLocale(), {
-        minimumFractionDigits: fractionDigits,
-        maximumFractionDigits: fractionDigits,
-    }).format(value);
+    return numberFormatter(fractionDigits, fractionDigits).format(value);
 }
 
 export function formatStockQuantity(value: number): string {
-    return new Intl.NumberFormat(getIntlLocale(), {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 3,
-    }).format(value);
+    return numberFormatter(0, 3).format(value);
 }
 
 export function formatSignedNumber(value: number): string {
-    return new Intl.NumberFormat(getIntlLocale(), {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 3,
-        signDisplay: 'exceptZero',
-    }).format(value);
+    return numberFormatter(0, 3, true).format(value);
 }
 
 /** Render complete dates in Czech notation in every UI language. */

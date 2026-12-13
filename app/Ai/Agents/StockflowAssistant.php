@@ -156,11 +156,11 @@ class StockflowAssistant implements Agent, Conversational, HasTools
     /**
      * Get the tools available to the assistant.
      *
-     * @return iterable<Tool>
+     * @return list<Tool>
      */
-    public function tools(): iterable
+    public function tools(): array
     {
-        yield from Resolver::resolve(AssistantToolCatalog::class)->tools(
+        return Resolver::resolve(AssistantToolCatalog::class)->tools(
             $this->actor,
             $this->assistantConversationId,
             $this->activeStoreId,

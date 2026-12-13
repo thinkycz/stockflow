@@ -91,6 +91,18 @@ type Operations = {
 
 const props = defineProps<{
     active_store: { id: number; name: string } | null;
+    attention?: Partial<
+        Record<
+            | 'count'
+            | 'failed'
+            | 'review'
+            | 'out'
+            | 'requests'
+            | 'year'
+            | 'month',
+            number
+        >
+    >;
     metrics: {
         inventory_value: number;
         low_stock_items: number;
@@ -152,17 +164,79 @@ const limitedActions = computed(() =>
         ),
     ),
 );
+const tasks = computed(() => {
+    const a = props.attention ?? {};
+    const result: { label: string; count: number; href: string }[] = [];
+    function add(key: string, count: number | undefined, link: () => string) {
+        if (count)
+            result.push({ label: t('workflow.' + key), count, href: link() });
+    }
+    if (props.active_store) {
+        add('failed', a.failed, () =>
+            route('bank-statements.index', { status: 'failed' }),
+        );
+        const stock = (stock: string) =>
+            route('stores.show', { store: props.active_store!.id, stock }) +
+            '#inventory';
+        add('out', a.out, () => stock('out'));
+        add('count', a.count, () => route('inventory-counts.index'));
+        const lists = props.checklists;
+        if (lists?.editable)
+            add(
+                'tasks',
+                Object.values(lists.shifts)
+                    .filter((s) => s.status === 'in_progress')
+                    .flatMap((s) => s.items)
+                    .filter((x) => !x.completed).length,
+                () => '#checklists',
+            );
+        add('soon', props.metrics?.low_stock_items, () => stock('due_soon'));
+        add('review', a.review, () =>
+            route('bank-statements.index', { status: 'review' }),
+        );
+        add('requests', a.requests, () =>
+            route('shifts.index', {
+                year: a.year!,
+                month: a.month!,
+                requests: 1,
+            }),
+        );
+    }
+    return result;
+});
 </script>
 
 <template>
     <AppLayout :title="t('dashboard.title')">
         <div class="flex flex-col gap-6">
+            <section
+                v-if="tasks.length"
+                class="rounded-xl border border-primary/20 bg-primary/5 p-4"
+                aria-labelledby="needs-attention"
+            >
+                <h2 class="mb-2 text-sm font-semibold" id="needs-attention">
+                    {{ t('workflow.attention') }}
+                </h2>
+                <div class="flex flex-wrap gap-2">
+                    <a
+                        v-for="task in tasks"
+                        :key="task.href"
+                        :href="task.href"
+                        class="inline-flex w-full min-h-11 items-center gap-2 rounded-lg bg-white px-3 text-sm font-medium text-primary hover:underline sm:w-auto"
+                        ><strong class="min-w-5 text-center tabular-nums">{{
+                            task.count
+                        }}</strong
+                        >{{ task.label }}<ArrowRight class="ml-auto" :size="14"
+                    /></a>
+                </div>
+            </section>
             <NoticeboardSection
                 :noticeboard="props.noticeboard"
                 :active-store="props.active_store"
             />
 
             <DashboardChecklistSection
+                id="checklists"
                 v-if="props.checklists"
                 :checklists="props.checklists"
             />

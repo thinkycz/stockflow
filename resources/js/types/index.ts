@@ -12,6 +12,7 @@ export type LimitedUserSection =
     | 'gift_vouchers';
 
 export interface AuthUser {
+    company_id?: number;
     id: number;
     email: string;
     locale: string;
@@ -46,6 +47,7 @@ export interface SharedProps {
     app: AppMeta;
     auth: {
         user: AuthUser | null;
+        draft_scope?: string | null;
     };
     active_store: StoreOption | null;
     available_stores: StoreOption[];

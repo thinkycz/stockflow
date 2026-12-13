@@ -153,6 +153,15 @@ const {
                 variant="error"
             >
                 {{ t('bank_statements.integrity_blocked') }}
+                <p
+                    v-if="
+                        props.statement.parse_warnings.includes(
+                            'balance_mismatch',
+                        )
+                    "
+                >
+                    {{ t('workflow.balance') }}
+                </p>
                 <span
                     v-for="warning in props.statement.parse_warnings"
                     :key="warning"
@@ -830,78 +839,150 @@ const {
                                                     )
                                                 }}
                                             </p>
-                                            <PayoutEstimate
-                                                :expected="
-                                                    resultFor(transaction)
-                                                        ?.expected
-                                                "
-                                                :fees="
-                                                    resultFor(transaction)?.fees
-                                                "
-                                                :range="
-                                                    resultFor(transaction)
-                                                        ?.range
-                                                "
-                                            />
-                                            <p
-                                                v-if="
-                                                    !resultFor(transaction)
-                                                        ?.range &&
-                                                    resultFor(transaction)
-                                                        ?.difference != null
-                                                "
-                                                class="text-sm"
+                                            <details
+                                                v-if="resultFor(transaction)"
+                                                class="my-2 rounded-lg bg-surface-container-low p-3 text-sm"
                                             >
-                                                {{
-                                                    t(
-                                                        'statements.receipts.difference',
-                                                    )
-                                                }}:
-                                                {{
-                                                    formatMoney(
+                                                <summary
+                                                    class="cursor-pointer font-medium text-primary"
+                                                >
+                                                    {{
+                                                        t(
+                                                            'workflow.calculation',
+                                                        )
+                                                    }}
+                                                </summary>
+                                                <p class="my-2">
+                                                    {{
+                                                        t(
+                                                            'bank_statements.transaction.actual',
+                                                        )
+                                                    }}
+                                                    <strong>{{
+                                                        formatMoney(
+                                                            resultFor(
+                                                                transaction,
+                                                            )?.actual,
+                                                        )
+                                                    }}</strong>
+                                                </p>
+                                                <p>
+                                                    {{
+                                                        t(
+                                                            resultFor(
+                                                                transaction,
+                                                            )?.pairing ===
+                                                                'excluded'
+                                                                ? 'workflow.excluded'
+                                                                : resultFor(
+                                                                        transaction,
+                                                                    )
+                                                                        ?.pairing ===
+                                                                    'unresolved'
+                                                                  ? 'workflow.unmatched'
+                                                                  : resultFor(
+                                                                          transaction,
+                                                                      )?.range
+                                                                    ? 'workflow.range'
+                                                                    : 'workflow.comparison',
+                                                        )
+                                                    }}
+                                                </p>
+                                                <Link
+                                                    v-if="
                                                         resultFor(transaction)
-                                                            ?.difference,
-                                                    )
-                                                }}
-                                            </p>
-                                            <p
-                                                v-if="
-                                                    !resultFor(transaction)
-                                                        ?.range &&
-                                                    resultFor(transaction)
-                                                        ?.tolerance
-                                                "
-                                                class="mt-1 text-xs text-on-surface-variant"
-                                            >
-                                                {{
-                                                    t(
-                                                        'bank_statements.tolerance',
-                                                        {
-                                                            amount: formatMoney(
-                                                                resultFor(
-                                                                    transaction,
-                                                                )?.tolerance,
-                                                            ),
-                                                        },
-                                                    )
-                                                }}
-                                            </p>
-                                            <p
-                                                v-if="reasonFor(transaction)"
-                                                class="mt-1 text-xs text-on-surface-variant"
-                                            >
-                                                {{
-                                                    t(
-                                                        `bank_statements.reasons.${reasonFor(transaction)}`,
-                                                    )
-                                                }}
-                                            </p>
-                                            <MarketplaceFeeBreakdown
-                                                inline
-                                                :fees="
-                                                    resultFor(transaction)?.fees
-                                                "
-                                            />
+                                                            ?.pairing ===
+                                                        'unresolved'
+                                                    "
+                                                    :href="
+                                                        route(
+                                                            'statements.index',
+                                                        )
+                                                    "
+                                                    class="text-primary underline"
+                                                    >{{
+                                                        t('workflow.sources')
+                                                    }}</Link
+                                                >
+                                                <PayoutEstimate
+                                                    :expected="
+                                                        resultFor(transaction)
+                                                            ?.expected
+                                                    "
+                                                    :fees="
+                                                        resultFor(transaction)
+                                                            ?.fees
+                                                    "
+                                                    :range="
+                                                        resultFor(transaction)
+                                                            ?.range
+                                                    "
+                                                />
+                                                <p
+                                                    v-if="
+                                                        !resultFor(transaction)
+                                                            ?.range &&
+                                                        resultFor(transaction)
+                                                            ?.difference != null
+                                                    "
+                                                    class="text-sm"
+                                                >
+                                                    {{
+                                                        t(
+                                                            'statements.receipts.difference',
+                                                        )
+                                                    }}:
+                                                    {{
+                                                        formatMoney(
+                                                            resultFor(
+                                                                transaction,
+                                                            )?.difference,
+                                                        )
+                                                    }}
+                                                </p>
+                                                <p
+                                                    v-if="
+                                                        !resultFor(transaction)
+                                                            ?.range &&
+                                                        resultFor(transaction)
+                                                            ?.tolerance
+                                                    "
+                                                    class="mt-1 text-xs text-on-surface-variant"
+                                                >
+                                                    {{
+                                                        t(
+                                                            'bank_statements.tolerance',
+                                                            {
+                                                                amount: formatMoney(
+                                                                    resultFor(
+                                                                        transaction,
+                                                                    )
+                                                                        ?.tolerance,
+                                                                ),
+                                                            },
+                                                        )
+                                                    }}
+                                                </p>
+                                                <p
+                                                    v-if="
+                                                        reasonFor(transaction)
+                                                    "
+                                                    class="mt-1 text-xs text-on-surface-variant"
+                                                >
+                                                    {{
+                                                        t(
+                                                            `bank_statements.reasons.${reasonFor(transaction)}`,
+                                                        )
+                                                    }}
+                                                </p>
+                                                <MarketplaceFeeBreakdown
+                                                    inline
+                                                    :fees="
+                                                        resultFor(transaction)
+                                                            ?.fees
+                                                    "
+                                                />
+                                            </details>
                                         </div>
                                         <details v-if="transaction.review_note">
                                             <summary

@@ -39,6 +39,9 @@ return [
     |
     */
 
+    'worker_timeout' => $env->parseNullableInt('WORKER_TIMEOUT') ?? 180,
+    'assistant_worker_timeout' => $env->parseNullableInt('ASSISTANT_WORKER_TIMEOUT') ?? $env->parseNullableInt('WORKER_TIMEOUT') ?? 150,
+
     'connections' => [
         'sync' => [
             'driver' => 'sync',
@@ -48,7 +51,7 @@ return [
             'driver' => 'redis',
             'connection' => $env->parseNullableString('REDIS_QUEUE_CONNECTION') ?? 'default',
             'queue' => $env->parseNullableString('REDIS_QUEUE') ?? 'default',
-            'retry_after' => $env->parseNullableInt('REDIS_QUEUE_RETRY_AFTER') ?? 90,
+            'retry_after' => $env->parseNullableInt('REDIS_QUEUE_RETRY_AFTER') ?? 240,
             'block_for' => null,
             'after_commit' => true,
         ],
@@ -63,7 +66,7 @@ return [
             ]),
             'connection' => $env->parseNullableString('REDIS_QUEUE_CONNECTION') ?? 'default',
             'queue' => 'assistant',
-            'retry_after' => ($env->parseNullableInt('AI_ASSISTANT_TIMEOUT_SECONDS') ?? 120) + 60,
+            'retry_after' => \max(180, ($env->parseNullableInt('AI_ASSISTANT_TIMEOUT_SECONDS') ?? 120) + 60),
             'block_for' => 5,
             'after_commit' => true,
         ],

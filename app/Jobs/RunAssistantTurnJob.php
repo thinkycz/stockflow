@@ -35,14 +35,19 @@ final class RunAssistantTurnJob implements ShouldBeEncrypted, ShouldQueue
     use Queueable;
 
     /**
+     * Worker timeout exceeds the provider generation limit.
+     */
+    public const int TIMEOUT = 150;
+
+    /**
      * Provider work is attempted once; idempotent manual retry is explicit.
      */
     public int $tries = 1;
 
     /**
-     * Worker timeout exceeds the provider generation limit.
+     * Maximum seconds allowed by the queue worker.
      */
-    public int $timeout = 150;
+    public int $timeout = self::TIMEOUT;
 
     /**
      * Create one durable turn runner.

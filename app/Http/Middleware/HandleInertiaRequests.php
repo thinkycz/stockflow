@@ -47,6 +47,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'auth' => [
                 'user' => fn(): array|null => $this->user(),
+                'draft_scope' => fn(): string|null => User::auth() === null ? null : \hash('sha256', 'stockflow-draft:' . $request->session()->getId()),
             ],
             'active_store' => fn(): array|null => $this->activeStore(),
             'available_stores' => fn(): array => $this->availableStores(),
@@ -101,6 +102,7 @@ class HandleInertiaRequests extends Middleware
 
         return [
             'id' => $user->getKey(),
+            'company_id' => $user->getParentUserId() ?? $user->getKey(),
             'email' => $user->getEmail(),
             'locale' => $user->getLocale(),
             'company_slack_channel' => $user->getCompanySlackChannel(),

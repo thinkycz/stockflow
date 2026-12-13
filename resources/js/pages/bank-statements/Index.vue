@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterPreferences from '@/components/ui/FilterPreferences.vue';
 import { formatCzechDateRange } from '@/composables/useCzechDate';
 import { useBankStatementActions } from '@/features/bank-statements/useBankStatementActions';
 import { Link, useForm } from '@inertiajs/vue3';
@@ -32,6 +33,7 @@ type StatementSummary = {
 
 const { busy: actionBusy, deleteStatement } = useBankStatementActions();
 const props = defineProps<{
+    status: string | null;
     pagination: {
         current_page: number;
         last_page: number;
@@ -76,6 +78,7 @@ function badgeVariant(
             >
                 <template #context><StoreContextIndicator /></template>
             </PageHeader>
+            <FilterPreferences screen="bank-statements" />
 
             <Card padded>
                 <form class="space-y-4" @submit.prevent="submit">
@@ -190,7 +193,7 @@ function badgeVariant(
                 :total="pagination.total"
                 :per-page="pagination.per_page"
                 :base-url="route('bank-statements.index')"
-                :query-params="{}"
+                :query-params="{ status: status ?? undefined }"
             />
         </div>
     </AppLayout>

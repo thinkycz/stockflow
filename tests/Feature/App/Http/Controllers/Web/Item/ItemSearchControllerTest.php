@@ -174,3 +174,12 @@ use Database\Factories\UserFactory;
         ])
         ->not->toHaveKeys(['purchase_price', 'warehouse_quantity', 'store_quantity', 'quantities_by_store']);
 });
+
+\test('recovering selected item IDs respects ownership and batch limits', function (): void {
+    [$owner] = \createIsolatedUserWithWarehouse();
+    [$other] = \createIsolatedUserWithWarehouse();
+    $item = Item::factory()->create(['user_id' => $owner->getKey()]);
+    $foreign = Item::factory()->create(['user_id' => $other->getKey()]);
+    $this->be($owner, 'users')->get('/items/search?ids=' . $item->getKey() . ',' . $foreign->getKey())->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $item->getKey());
+    $this->get('/items/search?ids=' . \implode(',', \range(1, 21)))->assertUnprocessable();
+});

@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Domain\Inventory\InventorySessionService;
+use App\Enums\BankStatementStatusEnum;
 use App\Enums\LimitedUserSectionEnum;
 use App\Models\AttendanceBreak;
 use App\Models\AttendanceSession;
+use App\Models\BankStatement;
 use App\Models\Item;
 use App\Models\NoticeboardCard;
 use App\Models\Shift;
@@ -348,4 +350,17 @@ use Thinkycz\LaravelCore\Support\Typer;
         ->and($first->json('props.noticeboard.pagination.total'))->toBe(25)
         ->and($first->json('props.noticeboard.pagination.per_page'))->toBe(24)
         ->and($second->json('props.noticeboard.cards'))->toHaveCount(1);
+});
+
+\test('attention and filtered imports are limited to the active branch', function (): void {
+    [$user,$store] = \createIsolatedUserWithWarehouse();
+    $other = Store::factory()->create(['user_id' => $user->getKey()]);
+    foreach ([$store, $other] as $branch){
+        foreach ([BankStatementStatusEnum::REVIEW, BankStatementStatusEnum::FAILED] as $status){
+            BankStatement::factory()->forStore($branch)->create(['status' => $status->value]);
+        }
+    }
+    $this->withSession(\activeStoreSession($store))->be($user, 'users');
+    $this->get('/dashboard', $this->inertiaHeaders())->assertOk()->assertJsonPath('props.attention.failed', 1)->assertJsonPath('props.attention.review', 1);
+    $this->get('/bank-statements?status=failed', $this->inertiaHeaders())->assertOk()->assertJsonPath('props.pagination.total', 1)->assertJsonPath('props.statements.0.status', 'failed');
 });

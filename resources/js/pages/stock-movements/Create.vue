@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nextTick } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { Plus, Trash2 } from '@lucide/vue';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -38,6 +39,8 @@ const {
     isOutgoingTransfer,
     removesStock,
     serverError,
+    recovery,
+    discard,
     addRow,
     removeRow,
     searchLoading,
@@ -56,6 +59,52 @@ const {
     outOfStockRows,
     submit,
 } = useMovementDraft(props);
+const {
+    saved,
+    offer,
+    restoring,
+    failed,
+    uncertain,
+    unavailable,
+    restore,
+    changed,
+} = recovery;
+async function shortcut(event: KeyboardEvent) {
+    if (
+        event.key !== 'Enter' ||
+        event.isComposing ||
+        form.processing ||
+        offer.value
+    )
+        return;
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    const combo = target.closest('[data-stock-item]');
+    if (!event.ctrlKey && !event.metaKey && combo) {
+        event.preventDefault();
+        return;
+    }
+    if (!(event.ctrlKey || event.metaKey || target.type === 'number')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    const next = target
+        .closest('tr')
+        ?.nextElementSibling?.querySelector<HTMLInputElement>(
+            '[data-stock-item] input',
+        );
+    if (next && !event.ctrlKey && !event.metaKey) {
+        next.focus();
+        return;
+    }
+    addRow();
+    await nextTick();
+    document
+        .querySelector<HTMLInputElement>(
+            'tr:last-child [data-stock-item] input',
+        )
+        ?.focus();
+}
 </script>
 
 <template>
@@ -129,7 +178,47 @@ const {
                 {{ serverError }}
             </Alert>
 
-            <form class="flex flex-col gap-6" @submit.prevent="submit">
+            <div
+                v-if="offer || saved || unavailable || failed || uncertain"
+                class="flex flex-wrap items-center gap-3 rounded-xl bg-primary/5 p-3 text-sm"
+                role="status"
+            >
+                <span v-if="unavailable">{{ t('workflow.unavailable') }}</span>
+                <span v-else>{{
+                    t(offer ? 'workflow.found' : 'workflow.saved')
+                }}</span>
+                <Button
+                    v-if="offer"
+                    type="button"
+                    :loading="restoring"
+                    @click="restore"
+                    >{{ t('workflow.restore') }}</Button
+                >
+                <Button
+                    v-if="offer || saved"
+                    type="button"
+                    variant="ghost"
+                    :disabled="form.processing || restoring"
+                    @click="discard"
+                    >{{ t('workflow.discard') }}</Button
+                >
+                <span v-if="failed" class="text-error-red">{{
+                    t('workflow.verify')
+                }}</span>
+                <Button
+                    type="button"
+                    variant="secondary"
+                    v-if="uncertain && !form.processing"
+                    @click="recovery.markPending(false)"
+                    >{{ t('workflow.uncertain') }}</Button
+                >
+            </div>
+            <form
+                v-if="!offer"
+                class="flex flex-col gap-6"
+                @keydown.capture="shortcut"
+                @submit.prevent="submit"
+            >
                 <Card padded>
                     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <template
@@ -252,6 +341,9 @@ const {
                 </Card>
 
                 <section class="space-y-4">
+                    <p class="hidden text-xs text-on-surface-variant md:block">
+                        {{ t('workflow.keys') }}
+                    </p>
                     <CardHeader class="mb-3">
                         <div
                             class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
@@ -358,7 +450,17 @@ const {
                         </thead>
                         <tbody>
                             <tr v-for="row in rows" :key="row.id">
-                                <td>
+                                <td data-stock-item>
+                                    <p
+                                        v-if="changed.includes(row.id)"
+                                        class="mb-1 text-xs text-error-red"
+                                    >
+                                        {{
+                                            t('workflow.changed', {
+                                                id: row.item_id,
+                                            })
+                                        }}
+                                    </p>
                                     <Combobox
                                         v-model="row.item_id"
                                         :items="availableItems"
@@ -495,7 +597,9 @@ const {
                             <Button
                                 type="submit"
                                 :disabled="
-                                    form.processing || hasOutOfStockErrors
+                                    form.processing ||
+                                    uncertain ||
+                                    hasOutOfStockErrors
                                 "
                             >
                                 {{ t('stock_movements.form.save') }}

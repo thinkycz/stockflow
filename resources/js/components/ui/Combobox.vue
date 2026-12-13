@@ -289,6 +289,7 @@ function onKeyDown(event: KeyboardEvent): void {
             selectItem(filteredItems.value[highlightedIndex.value]);
         }
     } else if (event.key === 'Escape') {
+        if (isOpen.value) event.preventDefault();
         isOpen.value = false;
         highlightedIndex.value = -1;
     }

@@ -22,7 +22,27 @@ import SearchFilter from '@/components/ui/SearchFilter.vue';
 import Select from '@/components/ui/Select.vue';
 import StoreContextIndicator from '@/components/ui/StoreContextIndicator.vue';
 import Tabs from '@/components/ui/Tabs.vue';
-import RichTextEditor from '@/features/noticeboard/components/RichTextEditor.vue';
+import { useI18n } from 'vue-i18n';
+import { defineAsyncComponent, h } from 'vue';
+const RichTextEditor = defineAsyncComponent({
+    loader: () => import('./RichTextEditor.vue'),
+    loadingComponent: () => h('progress'),
+    onError(_, retry, fail, attempts) {
+        if (attempts < 2) retry();
+        else fail();
+    },
+    errorComponent: {
+        setup() {
+            const { t } = useI18n();
+            return () =>
+                h(
+                    'button',
+                    { type: 'button', onClick: () => window.location.reload() },
+                    t('workflow.reload'),
+                );
+        },
+    },
+});
 import NoticeboardCardContent from '@/features/noticeboard/components/NoticeboardCardContent.vue';
 import { formatDate } from '@/lib/format';
 import {

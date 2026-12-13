@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterPreferences from '@/components/ui/FilterPreferences.vue';
 import { Link, router } from '@inertiajs/vue3';
 import { Pencil, Plus, Trash2, Boxes } from '@lucide/vue';
 import { ref, watch } from 'vue';
@@ -28,6 +29,7 @@ type ItemRow = {
 const props = defineProps<{
     items: ItemRow[];
     search: string;
+    sort: 'asc' | 'desc';
     pagination: {
         current_page: number;
         last_page: number;
@@ -55,7 +57,7 @@ watch(searchTerm, (value) => {
         submitting.value = true;
         router.get(
             route('items.index'),
-            { search: value || undefined },
+            { search: value || undefined, sort: props.sort },
             {
                 preserveState: true,
                 preserveScroll: true,
@@ -109,6 +111,7 @@ async function destroyItem(item: ItemRow): Promise<void> {
                     </div>
                 </template>
             </PageHeader>
+            <FilterPreferences screen="items" />
 
             <section class="space-y-4">
                 <EmptyState
@@ -220,7 +223,7 @@ async function destroyItem(item: ItemRow): Promise<void> {
                     :total="pagination.total"
                     :per-page="pagination.per_page"
                     :base-url="route('items.index')"
-                    :query-params="{ search: search }"
+                    :query-params="{ sort: props.sort, search: search }"
                     class="mt-4"
                 />
             </section>

@@ -34,7 +34,11 @@ class ItemSearchController
         $activeStoreId = $activeStore instanceof Store ? $activeStore->getKey() : null;
 
         $owner = $user->resolveScopeUser();
-        $items = $term === '' ? [] : $this->search($owner, $term, $activeStoreId, $user->isAdmin());
+        $ids = Typer::parseNullableString($request->query('ids')) ?? '';
+        if ($ids !== '' && (1 !== \preg_match('/^[1-9][0-9]*(?:,[1-9][0-9]*)*$/D', $ids) || \mb_substr_count($ids, ',') >= self::TAKE)) {
+            return new JsonResponse(['items' => []], 422);
+        }
+        $items = $term === '' && $ids === '' ? [] : $this->search($owner, $term, $activeStoreId, $user->isAdmin(), $ids);
 
         return new JsonResponse(['items' => $items]);
     }
@@ -42,14 +46,18 @@ class ItemSearchController
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function search(User $user, string $term, int|null $activeStoreId, bool $isAdmin): array
+    private function search(User $user, string $term, int|null $activeStoreId, bool $isAdmin, string $ids): array
     {
         $itemsQuery = Item::query();
         Item::scopeForUser($itemsQuery, $user);
-        $itemsQuery->where(static function (Builder $query) use ($term): void {
-            $query->where('title', 'like', '%' . $term . '%')
-                ->orWhere('sku', 'like', '%' . $term . '%');
-        });
+        if ($ids !== '') {
+            $itemsQuery->whereIn('id', \explode(',', $ids));
+        } else {
+            $itemsQuery->where(static function (Builder $query) use ($term): void {
+                $query->where('title', 'like', '%' . $term . '%')
+                    ->orWhere('sku', 'like', '%' . $term . '%');
+            });
+        }
 
         $items = $itemsQuery
             ->orderBy('title')

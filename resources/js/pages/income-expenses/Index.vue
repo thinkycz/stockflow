@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterPreferences from '@/components/ui/FilterPreferences.vue';
 import MarketplaceFeeBreakdown from '@/components/MarketplaceFeeBreakdown.vue';
 
 import { Link } from '@inertiajs/vue3';
@@ -157,6 +158,7 @@ const {
                     </div>
                 </template>
             </PageHeader>
+            <FilterPreferences screen="income-expenses" />
 
             <EmptyState
                 v-if="!financial_report"

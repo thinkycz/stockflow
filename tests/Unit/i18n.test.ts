@@ -1,13 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-    isSupportedLocale,
-    createAppI18n,
-    messages,
-    SUPPORTED_LOCALES,
-} from '@/i18n';
+import { isSupportedLocale, createAppI18n, SUPPORTED_LOCALES } from '@/i18n';
 
+import en from '@/i18n/en.json';
+import cs from '@/i18n/cs.json';
+import sk from '@/i18n/sk.json';
+const messages = { en, cs, sk };
 function flattenKeys(value: Record<string, unknown>, prefix = ''): Set<string> {
     const keys = new Set<string>();
 

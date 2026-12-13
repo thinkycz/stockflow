@@ -41,7 +41,8 @@ class ItemIndexController
 
         $baseQuery = Item::query();
         Item::scopeForUser($baseQuery, $user);
-        $query = Item::querySelect($baseQuery)->orderBy('title');
+        $descending = $request->query('sort') === 'desc';
+        $query = Item::querySelect($baseQuery)->orderBy('title', $descending ? 'desc' : 'asc');
 
         if ($search !== '') {
             Item::scopeSearch($query, $search);
@@ -61,6 +62,7 @@ class ItemIndexController
         return Inertia::render('items/Index', [
             'items' => $items,
             'search' => $search,
+            'sort' => $descending ? 'desc' : 'asc',
             'pagination' => [
                 'current_page' => $paginator->currentPage(),
                 'last_page' => $paginator->lastPage(),

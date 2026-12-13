@@ -25,7 +25,8 @@ class UserIndexController
 
         $query = User::query();
         User::scopeForAdmin($query, $admin);
-        $query->orderBy('is_admin', 'desc')->orderBy('email');
+        $descending = $request->query('sort') === 'desc';
+        $query->orderBy('is_admin', 'desc')->orderBy('email', $descending ? 'desc' : 'asc');
 
         $search = Typer::parseNullableString($request->query('search'));
 
@@ -56,6 +57,7 @@ class UserIndexController
 
         return Inertia::render('users/Index', [
             'users' => $rows,
+            'sort' => $descending ? 'desc' : 'asc',
             'pagination' => [
                 'current_page' => $paginator->currentPage(),
                 'last_page' => $paginator->lastPage(),

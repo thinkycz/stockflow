@@ -1,0 +1,121 @@
+import { expect, test } from '@playwright/test';
+for (const email of ['test@test.com', 'limited@test.com'])
+    test('stock entry keyboard and recovery ' + email, async ({ page }) => {
+        await page.goto('/login');
+        await page.getByLabel('Email').fill(email);
+        await page.getByLabel('Password', { exact: true }).fill('password');
+        await page.getByRole('button', { name: 'Log in' }).click();
+        await page.waitForURL(/dashboard$/);
+        await page.goto('/stock-movements/create?mode=incoming');
+        const amounts = page.locator('input[step="0.001"]');
+        await amounts.first().fill('0.125');
+        await amounts.first().press('Enter');
+        await expect(amounts).toHaveCount(2);
+        await page.keyboard.press('Control+Enter');
+        await expect(amounts).toHaveCount(3);
+        await page.reload();
+        await page.getByRole('button', { name: 'Restore draft' }).click();
+        await expect(amounts.first()).toHaveValue('0.125');
+        await page.getByRole('button', { name: 'Discard draft' }).click();
+        await page.reload();
+        await expect(
+            page.getByRole('button', { name: 'Restore draft' }),
+        ).toHaveCount(0);
+    });
+test('remember only safe filters, respect explicit links and forget on demand', async ({
+    page,
+}) => {
+    await page.goto('/login');
+    await page.getByLabel('Email').fill('test@test.com');
+    await page.getByLabel('Password', { exact: true }).fill('password');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.waitForURL(/dashboard$/);
+    await page.goto('/bank-statements?status=failed&search=private');
+    await page.getByLabel('Remember filters on this device').check();
+    await expect
+        .poll(() =>
+            page.evaluate(() =>
+                Object.entries(localStorage)
+                    .filter(([k]) => k.startsWith('sf.filters'))
+                    .map(([, v]) => v),
+            ),
+        )
+        .toEqual(['status=failed']);
+    await page.goto('/bank-statements');
+    await expect(page).toHaveURL(/status=failed/);
+    await page.goto('/bank-statements?status=review');
+    await expect(page.locator('main select').first()).toHaveValue('review');
+    await page.getByRole('button', { name: 'Forget filters' }).click();
+    await page.goto('/bank-statements');
+    await expect(
+        page.getByLabel('Remember filters on this device'),
+    ).not.toBeChecked();
+    await page.goto('/items');
+    await page.getByLabel('Remember filters on this device').check();
+    await page.getByLabel('Sort order').selectOption('desc');
+    await page.waitForURL(/sort=desc/);
+    await page.goto('/items');
+    await expect(page).toHaveURL(/sort=desc/);
+    await page.getByRole('button', { name: 'Reset filters' }).click();
+    await expect(page.getByLabel('Sort order')).toHaveValue('asc');
+});
+
+test('draft stays with its store and expires on logout', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByLabel('Email').fill('test@test.com');
+    await page.getByLabel('Password', { exact: true }).fill('password');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.waitForURL(/dashboard$/);
+    await page.goto('/stock-movements/create?mode=consumption');
+    await page.locator('#note').fill('unsent');
+    await expect(
+        page.getByText('Draft saved in this tab', { exact: false }),
+    ).toBeVisible();
+    const store = page.locator('aside select[aria-label="Active store"]');
+    const before = await store.inputValue();
+    const second = await store
+        .locator('option:not(:checked)')
+        .first()
+        .getAttribute('value');
+    if (!second) throw Error('Missing fixture');
+    await store.selectOption(second);
+    await expect(store).toBeEnabled();
+    await expect(store).toHaveValue(second);
+    await page.reload();
+    await expect(page.locator('#note')).toHaveValue('');
+    await store.selectOption(before);
+    await expect(store).toBeEnabled();
+    await expect(
+        page.getByRole('button', { name: 'Restore draft' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'User menu' }).click();
+    await page.getByRole('menuitem', { name: 'Log out' }).click();
+    await page.waitForURL(/\/login|\/$/);
+    await expect
+        .poll(() =>
+            page.evaluate(() =>
+                Object.keys(sessionStorage).filter((k) =>
+                    k.startsWith('sf.draft:'),
+                ),
+            ),
+        )
+        .toEqual([]);
+});
+test('blocked storage keeps stock entry usable', async ({ page }) => {
+    await page.goto('/login');
+    await page.getByLabel('Email').fill('limited@test.com');
+    await page.getByLabel('Password', { exact: true }).fill('password');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.waitForURL(/dashboard$/);
+    await page.addInitScript(() => {
+        const read = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (key) {
+            if (key.startsWith('sf.')) throw new Error('Storage disabled');
+            return read.call(this, key);
+        };
+    });
+    await page.goto('/stock-movements/create?mode=incoming');
+    await expect(page.getByText(/Browser storage unavailable/)).toBeVisible();
+    await page.locator('#note').fill('still usable');
+    await expect(page.locator('#note')).toHaveValue('still usable');
+});

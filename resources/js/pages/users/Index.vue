@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterPreferences from '@/components/ui/FilterPreferences.vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { Pencil, Plus, Trash2 } from '@lucide/vue';
 import { onUnmounted, ref, watch } from 'vue';
@@ -33,6 +34,7 @@ type Filters = {
 };
 
 const props = defineProps<{
+    sort: 'asc' | 'desc';
     pagination: {
         current_page: number;
         last_page: number;
@@ -65,7 +67,7 @@ watch(searchTerm, (value) => {
     searchTimer = setTimeout(() => {
         router.get(
             route('users.index'),
-            { search: value || undefined },
+            { search: value || undefined, sort: props.sort },
             {
                 preserveState: true,
                 preserveScroll: true,
@@ -123,6 +125,7 @@ const currentUserId = (): number | null => page.props.auth?.user?.id ?? null;
                     />
                 </template>
             </PageHeader>
+            <FilterPreferences screen="users" />
 
             <section class="space-y-4">
                 <EmptyState
@@ -238,7 +241,10 @@ const currentUserId = (): number | null => page.props.auth?.user?.id ?? null;
                     :total="pagination.total"
                     :per-page="pagination.per_page"
                     :base-url="route('users.index')"
-                    :query-params="{ search: filters.search ?? undefined }"
+                    :query-params="{
+                        sort: props.sort,
+                        search: filters.search ?? undefined,
+                    }"
                 />
             </section>
         </div>

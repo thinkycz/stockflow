@@ -25,14 +25,19 @@ final class ParseBankStatementJob implements ShouldBeEncrypted, ShouldQueue
     use Queueable;
 
     /**
+     * Maximum worker execution time.
+     */
+    public const int TIMEOUT = 150;
+
+    /**
      * Process each explicitly queued attempt only once.
      */
     public int $tries = 1;
 
     /**
-     * Maximum worker execution time.
+     * Maximum seconds allowed by the queue worker.
      */
-    public int $timeout = 150;
+    public int $timeout = self::TIMEOUT;
 
     /**
      * Ensure a hard worker timeout reaches failed().

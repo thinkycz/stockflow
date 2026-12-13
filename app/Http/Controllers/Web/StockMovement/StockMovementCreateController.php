@@ -51,7 +51,8 @@ class StockMovementCreateController
 
         /** @var array<int, array<string, float>> $storeQuantitiesByItem */
         $storeQuantitiesByItem = [];
-        $storeItemRows = StoreItem::query()
+        $defaultItemId = Typer::parseNullableInt($request->query('item_id'));
+        $storeItemRows = $defaultItemId === null ? [] : StoreItem::query()->where('item_id', $defaultItemId)
             ->select(['id', 'store_id', 'item_id', 'quantity'])
             ->when(!$user->isAdmin(), static function (Builder $query) use ($user): void {
                 $query->where('store_id', $user->getAssignedStoreId() ?? 0);
@@ -67,8 +68,6 @@ class StockMovementCreateController
         }
 
         $defaultWarehouse = $owner->warehouse();
-        $defaultItemId = Typer::parseNullableInt($request->query('item_id'));
-
         $items = [];
         if ($defaultItemId !== null) {
             $defaultItemQuery = Item::query();

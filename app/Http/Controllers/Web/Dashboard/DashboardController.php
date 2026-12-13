@@ -8,6 +8,7 @@ use App\Domain\Checklists\ChecklistService;
 use App\Domain\Inventory\InventoryReadService;
 use App\Domain\Noticeboard\NoticeboardConfirmationService;
 use App\Domain\Workforce\AttendanceService;
+use App\Enums\BankStatementStatusEnum;
 use App\Enums\LimitedUserSectionEnum;
 use App\Enums\NoticeboardCardColorEnum;
 use App\Enums\NoticeboardCardLabelEnum;
@@ -16,9 +17,11 @@ use App\Enums\StockMovementTypeEnum;
 use App\Http\Controllers\Web\Concerns\ValidatesWebRequests;
 use App\Http\Validation\NoticeboardCardValidity;
 use App\Models\AttendanceSession;
+use App\Models\BankStatement;
 use App\Models\InventorySession;
 use App\Models\NoticeboardCard;
 use App\Models\Shift;
+use App\Models\ShiftRequest;
 use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\StoreItem;
@@ -55,6 +58,10 @@ class DashboardController
             ? (new ChecklistService())->dashboardPayload($activeStore, $user)
             : null;
 
+        $attention = [];
+        if ($activeStore instanceof Store && $user->canAccessSection(LimitedUserSectionEnum::INVENTORY_COUNTS)) {
+            $attention['count'] = (int) InventorySession::query()->where('user_id', $activeStore->getUserId())->where('active_store_key', $activeStore->getKey())->exists();
+        }
         if (!$user->isAdmin()) {
             $owner = $user->resolveScopeUser();
 
@@ -63,6 +70,7 @@ class DashboardController
                     'id' => $activeStore->getKey(),
                     'name' => $activeStore->getName(),
                 ] : null,
+                'attention' => $attention,
                 'metrics' => null,
                 'recent_movements' => [],
                 'operations' => $activeStore instanceof Store ? [
@@ -98,12 +106,33 @@ class DashboardController
 
         $itemsInStore = StoreItem::query()->where('store_id', $storeId)->get(['item_id', 'quantity']);
 
+        $bank = BankStatement::query();
+        BankStatement::scopeForUser($bank, $user);
+        BankStatement::scopeForStore($bank, $storeId);
+        foreach ([BankStatementStatusEnum::FAILED, BankStatementStatusEnum::REVIEW] as $status){
+            $attention[$status->value] = (clone $bank)->where('status', $status->value)->count();
+        }
+        $requests = ShiftRequest::query();
+        ShiftRequest::scopeForUser($requests, $owner);
+        ShiftRequest::scopeForStore($requests, $storeId);
+        $first = (clone $requests)->orderBy('date')->first();
+        if ($first instanceof ShiftRequest){
+            $period = CarbonImmutable::parse($first->getDate());
+            ShiftRequest::scopeForMonth($requests, $period->year, $period->month);
+            $attention['requests'] = $requests->count();
+            $attention['year'] = $period->year;
+            $attention['month'] = $period->month;
+        }
+        $attention['out'] = 0;
         $lowStockCount = 0;
         $predictions = $inventoryService->predictionsForStore($activeStore, $itemsInStore);
 
         foreach ($itemsInStore as $row) {
             $prediction = $predictions[$row->getItemId()];
 
+            if ($prediction['status'] === InventoryReadService::STATUS_OUT) {
+                ++$attention['out'];
+            }
             if ($prediction['status'] === InventoryReadService::STATUS_SOON) {
                 ++$lowStockCount;
             }
@@ -164,6 +193,7 @@ class DashboardController
                 'id' => $activeStore->getKey(),
                 'name' => $activeStore->getName(),
             ],
+            'attention' => $attention,
             'metrics' => [
                 'inventory_value' => $inventoryValue,
                 'low_stock_items' => $lowStockCount,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterPreferences from '@/components/ui/FilterPreferences.vue';
 import { Link } from '@inertiajs/vue3';
 import { Plus } from '@lucide/vue';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -52,6 +53,7 @@ const {
                     </div>
                 </template>
             </PageHeader>
+            <FilterPreferences screen="stock-movements" />
 
             <Card padded>
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-end">

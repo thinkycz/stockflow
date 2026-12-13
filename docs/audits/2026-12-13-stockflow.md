@@ -61,6 +61,8 @@ The recipe comparison isolates the tablet layout fix. Both images include the up
 
 ## Recommended follow-up
 
+See the [14 December implementation and release checks](../verification/2026-12-14/README.md) for the status of these recommendations. The list below records the original assessment.
+
 1. Check deployed Redis and supervisor settings. The default worker script allows 3,600 seconds while the default Redis reservation lasts 90 seconds. Align the reservation with measured job duration and worker timeout before changing production behavior. The assistant queue has separate settings.
 2. Add explicit guidance for low-stock forecasts and reconciliation discrepancies. Link unresolved tasks to the existing dashboard and retain direct access through navigation.
 3. Consider opt-in filter memory per account and store, keyboard shortcuts for repeat stock entry and recoverable drafts for long forms. Avoid carrying values across branches or shared terminals.

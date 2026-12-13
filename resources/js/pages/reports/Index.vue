@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterPreferences from '@/components/ui/FilterPreferences.vue';
 import MarketplaceFeeBreakdown from '@/components/MarketplaceFeeBreakdown.vue';
 
 import {
@@ -67,6 +68,10 @@ const {
                     </FilterField>
                 </template>
             </PageHeader>
+            <FilterPreferences
+                v-model:report-tab="activeTab"
+                screen="reports"
+            />
 
             <EmptyState
                 v-if="!props.active_store"

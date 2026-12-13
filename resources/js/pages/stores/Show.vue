@@ -29,6 +29,7 @@ import { useDialog } from '@/composables/useDialog';
 import { withActionErrorToast } from '@/lib/action-errors';
 import {
     formatDateTime,
+    formatDate,
     formatMoney,
     formatNumber,
     formatStockQuantity,
@@ -149,6 +150,12 @@ async function destroyStore(): Promise<void> {
         withActionErrorToast(),
     );
 }
+const stock = new URLSearchParams(location.search).get('stock');
+const visibleInventory = () =>
+    props.inventory.filter(
+        (row) =>
+            !['out', 'due_soon'].includes(stock ?? '') || stock === row.status,
+    );
 </script>
 
 <template>
@@ -238,7 +245,13 @@ async function destroyStore(): Promise<void> {
                 />
             </div>
 
-            <section class="space-y-4">
+            <section id="inventory" class="space-y-4 scroll-mt-24">
+                <Link
+                    v-if="stock"
+                    class="text-sm text-primary underline"
+                    :href="route('stores.show', store.id)"
+                    >{{ t('workflow.reset') }}</Link
+                >
                 <CardHeader>
                     <CardTitle>{{ t('stores.inventory') }}</CardTitle>
                     <CardDescription>{{
@@ -246,7 +259,7 @@ async function destroyStore(): Promise<void> {
                     }}</CardDescription>
                 </CardHeader>
                 <EmptyState
-                    v-if="inventory.length === 0"
+                    v-if="visibleInventory().length === 0"
                     :title="t('stores.inventory_empty')"
                 />
                 <DataTable v-else>
@@ -272,8 +285,67 @@ async function destroyStore(): Promise<void> {
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="row in inventory" :key="row.item_id">
-                            <td>{{ row.item_title }}</td>
+                        <tr
+                            v-for="row in visibleInventory()"
+                            :key="row.item_id"
+                        >
+                            <td>
+                                <details class="max-w-72">
+                                    <summary
+                                        class="cursor-pointer font-medium text-primary"
+                                    >
+                                        {{ row.item_title }}
+                                    </summary>
+                                    <div
+                                        class="mt-2 space-y-1 whitespace-normal text-sm"
+                                    >
+                                        <p>
+                                            {{
+                                                t('workflow.basis', {
+                                                    qty: formatStockQuantity(
+                                                        row.quantity,
+                                                    ),
+                                                    rate: formatStockQuantity(
+                                                        row.avg_daily_consumption,
+                                                    ),
+                                                    days: formatStockQuantity(
+                                                        row.coverage_days,
+                                                    ),
+                                                })
+                                            }}
+                                        </p>
+                                        <p>
+                                            {{
+                                                t(
+                                                    'workflow.' +
+                                                        (row.status === 'out'
+                                                            ? 'depleted'
+                                                            : row.coverage_days <
+                                                                7
+                                                              ? 'history'
+                                                              : row.avg_daily_consumption <=
+                                                                  0
+                                                                ? 'zero'
+                                                                : row.status ===
+                                                                    'due_soon'
+                                                                  ? 'short'
+                                                                  : 'healthy'),
+                                                )
+                                            }}
+                                        </p>
+                                        <p v-if="row.projected_stockout_at">
+                                            {{
+                                                t('workflow.remaining', {
+                                                    days: row.days_until_stockout,
+                                                    date: formatDate(
+                                                        row.projected_stockout_at,
+                                                    ),
+                                                })
+                                            }}
+                                        </p>
+                                    </div>
+                                </details>
+                            </td>
                             <td class="font-mono text-xs">
                                 {{ row.item_sku ?? '—' }}
                             </td>

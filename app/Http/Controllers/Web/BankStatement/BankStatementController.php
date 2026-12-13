@@ -36,12 +36,19 @@ final class BankStatementController
         $user = User::mustAuth();
         $store = ActiveStoreResolver::resolveIncludingInactive($request, $user);
         $statements = [];
+        $status = $request->query('status');
+        if (!\in_array($status, BankStatementStatusEnum::values(), true)) {
+            $status = null;
+        }
         $paginator = null;
 
         if ($store instanceof Store) {
             $query = BankStatement::query();
             BankStatement::scopeForUser($query, $user);
             BankStatement::scopeForStore($query, $store->getKey());
+            if ($status !== null) {
+                $query->where('status', $status);
+            }
             $paginator = $query->latest()->orderByDesc('id')->paginate(50);
             $statements = $paginator->getCollection()
                 ->map(static fn(BankStatement $statement): array => self::summaryPayload($statement))
@@ -49,6 +56,7 @@ final class BankStatementController
         }
 
         return Inertia::render('bank-statements/Index', [
+            'status' => $status,
             'statements' => $statements,
             'pagination' => $paginator === null ? null : [
                 'current_page' => $paginator->currentPage(),

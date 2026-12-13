@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Ai\Tools\ReadStoresTool;
 use App\Enums\AssistantTurnStatusEnum;
+use App\Jobs\RunAssistantTurnJob;
 use App\Models\AssistantTurn;
 use App\Models\User;
 use Illuminate\Console\Command;
@@ -67,7 +68,9 @@ final class DiagnoseAssistantCommand extends Command
         }
 
         $retryAfter = $config->assertInt('queue.connections.assistant.retry_after');
-        $this->check('Assistant queue retry_after exceeds generation timeout', $retryAfter > $config->assertInt('ai.assistant.timeout_seconds'), $failed);
+        $worker = $config->assertInt('queue.assistant_worker_timeout');
+        $this->check('Assistant generation fits job timeout', $config->assertInt('ai.assistant.timeout_seconds') < RunAssistantTurnJob::TIMEOUT, $failed);
+        $this->check('Assistant queue retry_after exceeds generation timeout', $worker > 0 && $retryAfter >= \max($worker, RunAssistantTurnJob::TIMEOUT) + 30, $failed);
 
         $heartbeat = Resolver::resolveCacheManager()
             ->store($config->assertString('ai.assistant.lock_store'))

@@ -1,3 +1,4 @@
+import { useRecovery } from './useRecovery';
 import { useForm } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -25,7 +26,7 @@ export type ItemOption = {
     purchase_price?: number;
 };
 
-type Row = {
+export type Row = {
     id: string;
     item_id: string;
     quantity: string;
@@ -33,7 +34,7 @@ type Row = {
     adjustment_reason: string;
 };
 
-type FormState = {
+export type FormState = {
     mode: 'transfer' | 'adjustment' | 'consumption' | 'incoming';
     store_id: string;
     source_store_id: string;
@@ -218,7 +219,7 @@ export function useMovementDraft(props: MovementDraftProps) {
             map[item.id] = item;
         }
         for (const item of props.items) {
-            map[item.id] = item;
+            map[item.id] ??= item;
         }
         return map;
     });
@@ -458,15 +459,71 @@ export function useMovementDraft(props: MovementDraftProps) {
         };
     }
 
+    const recovery = useRecovery(
+        props,
+        () => form.data(),
+        rows,
+        displayedQuantity,
+        (draft, items) => {
+            const { store_id, source_store_id, note, occurred_at } = draft.form;
+            Object.assign(form, {
+                store_id,
+                source_store_id,
+                note,
+                occurred_at: props.is_admin ? occurred_at : '',
+            });
+            selectedItemsCache.value = items;
+            rows.splice(
+                0,
+                rows.length,
+                ...draft.rows.map(
+                    ({
+                        item_id,
+                        quantity,
+                        quantity_after,
+                        adjustment_reason,
+                    }) => ({
+                        ...makeRow(),
+                        item_id,
+                        quantity,
+                        quantity_after,
+                        adjustment_reason,
+                    }),
+                ),
+            );
+        },
+        async (ids) => {
+            const response = await window.axios.get(
+                route('items.search', { ids, mode: form.mode }),
+            );
+            return response.data.items as ItemOption[];
+        },
+    );
+    function discard() {
+        serverError.value = null;
+        form.reset();
+        form.clearErrors();
+        rows.splice(0, rows.length, makeRow());
+        recovery.clear();
+        recovery.failed.value = false;
+    }
     function submit(): void {
-        if (hasOutOfStockErrors.value) {
+        if (
+            form.processing ||
+            recovery.offer.value ||
+            recovery.uncertain.value ||
+            hasOutOfStockErrors.value
+        ) {
             return;
         }
         serverError.value = null;
+        recovery.markPending(true);
         form.transform((data) => buildPayload(data)).post(
             route('stock-movements.store'),
             {
+                onSuccess: () => recovery.clear(),
                 onError: (errors): void => {
+                    recovery.markPending(false);
                     const firstKey = Object.keys(errors)[0];
                     if (firstKey) {
                         serverError.value = String(errors[firstKey]);
@@ -502,6 +559,8 @@ export function useMovementDraft(props: MovementDraftProps) {
         isOutgoingTransfer,
         removesStock,
         serverError,
+        recovery,
+        discard,
         addRow,
         removeRow,
         searchLoading,

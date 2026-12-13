@@ -1,11 +1,13 @@
 import './bootstrap';
+import { clearExpiredDrafts } from './lib/tab-drafts';
+import { router } from '@inertiajs/vue3';
 import '../css/app.css';
 
 import { createInertiaApp } from '@inertiajs/vue3';
 import { createApp, Fragment, h } from 'vue';
 import type { DefineComponent } from 'vue';
 import { route as ziggyRoute } from 'ziggy-js';
-import { createAppI18n, isSupportedLocale } from './i18n';
+import { createAppI18n, isSupportedLocale, loadLocale } from './i18n';
 import type { SharedProps } from './types';
 import DialogHost from './components/ui/DialogHost.vue';
 
@@ -32,8 +34,14 @@ createInertiaApp({
 
         return page();
     },
-    setup({ el, App, props, plugin }) {
+    async setup({ el, App, props, plugin }) {
         const initial = props.initialPage.props as unknown as SharedProps;
+        clearExpiredDrafts(initial);
+        router.on('navigate', (event) =>
+            clearExpiredDrafts(
+                event.detail.page.props as unknown as SharedProps,
+            ),
+        );
         const userLocale = initial.auth?.user?.locale;
         const appLocale = initial.app?.locale;
         const requested = userLocale ?? appLocale ?? 'en';
@@ -55,7 +63,7 @@ createInertiaApp({
                 ziggyRoute(name, params as any, absolute, initial.ziggy);
         }
 
-        const i18n = createAppI18n(locale);
+        const i18n = createAppI18n((await loadLocale(locale)) ? locale : 'en');
 
         // Expose route() to every component's template via
         // globalProperties so slots rendered by layouts still have

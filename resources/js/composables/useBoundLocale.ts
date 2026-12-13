@@ -1,7 +1,7 @@
 import { usePage } from '@inertiajs/vue3';
-import { computed, watchEffect } from 'vue';
+import { computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { isSupportedLocale, setActiveLocale } from '@/i18n';
+import { isSupportedLocale, setActiveLocale, loadLocale } from '@/i18n';
 import type { SupportedLocale } from '@/i18n';
 import type { SharedProps } from '@/types';
 
@@ -24,11 +24,26 @@ export function useBoundLocale(): void {
         return isSupportedLocale(raw) ? raw : 'en';
     });
 
-    watchEffect(() => {
-        const next = requestedLocale.value;
-        if (i18n.locale.value !== next) {
+    watch(
+        requestedLocale,
+        async (next, _, onCleanup) => {
+            let cancelled = false;
+            onCleanup(() => {
+                cancelled = true;
+            });
+            if (!i18n.availableLocales.includes(next)) {
+                const data = await loadLocale(next);
+                if (cancelled) return;
+                if (!data) {
+                    i18n.locale.value = 'en';
+                    setActiveLocale('en');
+                    return;
+                }
+                i18n.setLocaleMessage(next, data);
+            }
             i18n.locale.value = next;
-        }
-        setActiveLocale(next);
-    });
+            setActiveLocale(next);
+        },
+        { immediate: true },
+    );
 }

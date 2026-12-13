@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterPreferences from '@/components/ui/FilterPreferences.vue';
 import { Link, router } from '@inertiajs/vue3';
 import {
     CircleCheck,
@@ -144,6 +145,7 @@ function restoreWorker(worker: WorkerRow): void {
                     />
                 </template>
             </PageHeader>
+            <FilterPreferences screen="workers" />
 
             <section class="space-y-4">
                 <EmptyState

@@ -2,6 +2,7 @@ import type {
     MarketplaceFees,
     EstimateComparison,
 } from '@/types/marketplace-fees';
+import { draftPrefix } from '@/lib/tab-drafts';
 import { router, useForm } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -256,7 +257,8 @@ export function useBankReview(props: BankReviewProps) {
         return result?.discovery_reason ?? result?.reason ?? null;
     }
 
-    const draftKey = `bank-review-${user.value?.id}-${props.statement.id}`;
+    const draftKey =
+        draftPrefix() + `bank-review-${user.value?.id}-${props.statement.id}`;
     let draftReady = false;
     watch(
         () => form.transactions,

@@ -98,6 +98,7 @@ class StockMovementService
         $this->validateBackdating($owner, $affectedStoreIds, $itemIds, $occurredAt);
 
         return DB::transaction(function () use (
+            $payload,
             $type,
             $persistedStoreId,
             $persistedSourceStoreId,
@@ -109,6 +110,20 @@ class StockMovementService
             $occurredAt,
         ): StockMovement {
             $lockedStores = $this->lockActiveStores($owner, $affectedStoreIds);
+            $key = Typer::parseNullableString($payload['request_key'] ?? null);
+            $hash = null;
+            if ($key !== null) {
+                $key = \hash('sha256', $owner->getKey() . ':' . $user->getKey() . ':' . $key);
+                $hash = \hash('sha256', \json_encode($payload, \JSON_THROW_ON_ERROR));
+                $previous = StockMovement::query()->where('request_key', $key)->first();
+                if ($previous instanceof StockMovement) {
+                    if (!$previous->matchesRequest($hash)) {
+                        $this->fail(['request_key' => \__('This draft was already posted. Check movement history before starting a new entry.')]);
+                    }
+
+                    return $previous;
+                }
+            }
             $destinationStore = Typer::assertInstance(
                 $lockedStores[Typer::assertInt($persistedStoreId)] ?? null,
                 Store::class,
@@ -128,6 +143,8 @@ class StockMovementService
             $movement = StockMovement::query()->create([
                 'user_id' => $owner->getKey(),
                 'number' => $number,
+                'request_key' => $key,
+                'request_hash' => $hash,
                 'type' => $type->value,
                 'occurred_at' => $occurredAt,
                 'origin' => StockMovementOriginEnum::MANUAL->value,
@@ -139,7 +156,7 @@ class StockMovementService
                 'total_value' => 0,
             ]);
 
-            foreach ($rows as $row) {
+            foreach ($rows as $index => $row) {
                 $rowPayload = $this->normaliseRow($type, Typer::assertArray($row));
                 $itemQuery = Item::query();
                 Item::scopeForUser($itemQuery, $owner);
@@ -165,6 +182,7 @@ class StockMovementService
                         $rowPayload,
                     ),
                     StockMovementTypeEnum::ADJUSTMENT => $this->applyAdjustment(
+                        $index,
                         Typer::assertInstance($destinationStore, Store::class),
                         $item,
                         $rowPayload,
@@ -200,6 +218,7 @@ class StockMovementService
             }
 
             $movement->update([
+                'exact_quantity' => (string) $totals['quantity'],
                 'total_quantity' => $this->legacyQuantity($totals['quantity']),
                 'items_count' => $totals['items_count'],
                 'total_value' => \round($totals['value'], 2),
@@ -275,6 +294,7 @@ class StockMovementService
         }
 
         $movement->update([
+            'exact_quantity' => (string) $totalQuantity,
             'total_quantity' => $this->legacyQuantity($totalQuantity),
             'items_count' => \count($rows),
             'total_value' => \round($totalValue, 2),
@@ -337,7 +357,7 @@ class StockMovementService
                 'note' => $movement->getNote(),
                 'reversal_reason' => \mb_trim($reason),
                 'created_by' => $user->getKey(),
-                'total_quantity' => $movement->getTotalQuantity(),
+                'total_quantity' => 0,
                 'items_count' => $movement->getItemsCount(),
                 'total_value' => -$movement->getTotalValue(),
             ]);
@@ -386,6 +406,7 @@ class StockMovementService
                 ]);
             }
 
+            $reversal->update(['total_quantity' => $this->legacyQuantity($totalQuantity), 'exact_quantity' => (string) $totalQuantity]);
             $movement->update(['reversed_at' => Carbon::now()]);
 
             $this->notifyMovement($reversal, $user, $totalQuantity, true, $type === StockMovementTypeEnum::TRANSFER);
@@ -518,6 +539,7 @@ class StockMovementService
             ],
             StockMovementTypeEnum::ADJUSTMENT => [
                 'item_id' => $itemId,
+                'expected_quantity' => $row['expected_quantity'] ?? null,
                 'quantity_after' => (string) $this->decimal($row['quantity_after'] ?? 0),
                 'adjustment_reason' => Typer::assertString($row['adjustment_reason'] ?? AdjustmentReasonEnum::OTHER->value),
             ],
@@ -632,11 +654,14 @@ class StockMovementService
      *
      * @return array<string, mixed>
      */
-    private function applyAdjustment(Store $store, Item $item, array $row): array
+    private function applyAdjustment(int $index, Store $store, Item $item, array $row): array
     {
         $after = $this->decimal($row['quantity_after']);
         $storeItem = $this->lockStoreItem($store, $item);
         $before = $this->decimal($storeItem->getAttribute('quantity'));
+        if ($row['expected_quantity'] !== null && !$before->isEqualTo($this->decimal($row['expected_quantity']))) {
+            $this->fail(['items.' . $index . '.expected_quantity' => \__('Stock changed. Reload and review the draft before posting.')]);
+        }
         $difference = $after->minus($before);
         $classification = StockMovementClassificationEnum::from(Typer::assertString($row['adjustment_reason']));
 
@@ -872,6 +897,6 @@ class StockMovementService
     {
         $value = (float) (string) $quantity;
 
-        return $value === \floor($value) ? (int) $value : 0;
+        return $value <= 2147483647 && $value === \floor($value) ? (int) $value : 0;
     }
 }

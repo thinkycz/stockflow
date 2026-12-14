@@ -19,8 +19,6 @@ use Thinkycz\LaravelCore\Support\Typer;
 
 class AttendanceReportController
 {
-    public const int TAKE = 1000;
-
     /**
      * Render the administrator attendance report and correction workspace.
      */
@@ -38,13 +36,9 @@ class AttendanceReportController
         $workerId = Typer::parseNullableInt($request->query('worker_id'));
         $workerQuery = Worker::query();
         Worker::scopeForUser($workerQuery, $admin);
-        Worker::querySelect($workerQuery);
-        $workers = $workerQuery->orderBy('last_name')->orderBy('first_name')->take(self::TAKE)->get();
-        $activeWorkerQuery = Worker::query();
-        Worker::scopeForUser($activeWorkerQuery, $admin);
-        Worker::scopeActive($activeWorkerQuery);
-        Worker::querySelect($activeWorkerQuery);
-        $activeWorkers = $activeWorkerQuery->orderBy('last_name')->orderBy('first_name')->take(self::TAKE)->get();
+        $workers = $workerQuery->select(['id', 'first_name', 'last_name', 'archived_at'])
+            ->orderBy('last_name')->orderBy('first_name')->orderBy('id')->get();
+        $activeWorkers = $workers->reject(static fn(Worker $worker): bool => $worker->isArchived())->values();
 
         $report = (new AttendanceReportService())->build($admin, $store, $month, $workerId);
         $shiftQuery = Shift::query();

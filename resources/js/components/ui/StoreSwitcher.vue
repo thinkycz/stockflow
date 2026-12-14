@@ -4,6 +4,7 @@ import { showErrorToast } from '@/composables/useClientToast';
 import { Building2, ChevronDown } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useDialog } from '@/composables/useDialog';
 import { useRoute } from '@/composables/useRoute';
 import { useSharedProps } from '@/composables/useSharedProps';
 import { storeSwitchRefreshUrl } from '@/lib/store-switch-navigation';
@@ -15,6 +16,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+const dialog = useDialog();
 const route = useRoute();
 const { activeStore, availableStores } = useSharedProps();
 
@@ -33,7 +35,7 @@ const hasStores = computed(() => options.value.length > 0);
 
 const switching = ref(false);
 
-function onChange(event: Event): void {
+async function onChange(event: Event) {
     const target = event.target as HTMLSelectElement | null;
     if (target === null) {
         return;
@@ -48,6 +50,18 @@ function onChange(event: Event): void {
 
     target.value = previous;
     switching.value = true;
+    if (
+        document.querySelector('[data-unsaved-store-edits="true"]') &&
+        !(await dialog.confirm({
+            title: t('store_switcher.label'),
+            message: t('workflow.switch_warning'),
+            confirmLabel: t('common.continue'),
+            variant: 'warning',
+        }))
+    ) {
+        switching.value = false;
+        return;
+    }
 
     // Persist first, then make a fresh GET visit so page-specific state is
     // rebuilt for the confirmed store. A current `store_id` query override

@@ -1,4 +1,4 @@
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { draftPrefix } from '@/lib/tab-drafts';
 import type {
     FormState,
@@ -12,6 +12,9 @@ type Snapshot = {
     rows: Row[];
     stock: number[];
     uncertain: boolean;
+    requestKey?: string;
+    requiresSource?: boolean;
+    review?: boolean[];
 };
 function valid(data: Snapshot, mode: string) {
     return (
@@ -20,6 +23,9 @@ function valid(data: Snapshot, mode: string) {
             (k) => typeof data.form[k as keyof FormState] === 'string',
         ) &&
         Array.isArray(data.stock) &&
+        (data.review === undefined || Array.isArray(data.review)) &&
+        (data.requestKey === undefined ||
+            /^[a-f0-9]{32}$/.test(data.requestKey)) &&
         typeof data.uncertain === 'boolean' &&
         Array.isArray(data.rows) &&
         data.rows.length > 0 &&
@@ -35,6 +41,12 @@ function valid(data: Snapshot, mode: string) {
         )
     );
 }
+function newRequestKey() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+        n.toString(16).padStart(2, '0'),
+    ).join('');
+}
+
 export function useRecovery(
     props: MovementDraftProps,
     data: () => FormState,
@@ -49,7 +61,27 @@ export function useRecovery(
         restoring = ref(false),
         failed = ref(false),
         uncertain = ref(false);
-    const changed = ref<string[]>([]);
+    const requestKey = ref(newRequestKey());
+    const requiresSource = ref(false);
+    const missingSource = computed(
+        () => requiresSource.value && !data().source_store_id,
+    );
+    const pending = ref(new Map<string, { item: string; missing: boolean }>());
+    const changed = computed(() =>
+        rows
+            .filter((row) => pending.value.get(row.id)?.item === row.item_id)
+            .map((row) => row.id),
+    );
+    const blocked = computed(
+        () =>
+            missingSource.value || !data().store_id || changed.value.length > 0,
+    );
+    function acknowledge(row: Row) {
+        if (pending.value.get(row.id)?.missing) return;
+        pending.value.delete(row.id);
+        dirty = true;
+        flush();
+    }
     const offer = ref<Snapshot | null>(null);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let dirty = false;
@@ -67,7 +99,12 @@ export function useRecovery(
     function flush() {
         clearTimeout(timer);
         if (!dirty || offer.value) return;
-        if (!uncertain.value && JSON.stringify([data(), rows]) === initial) {
+        if (
+            !requiresSource.value &&
+            !changed.value.length &&
+            !uncertain.value &&
+            JSON.stringify([data(), rows]) === initial
+        ) {
             clear();
             return;
         }
@@ -81,6 +118,9 @@ export function useRecovery(
                         item_id: String(r.item_id ?? ''),
                     })),
                     stock: rows.map(quantity),
+                    requestKey: requestKey.value,
+                    requiresSource: requiresSource.value,
+                    review: rows.map((row) => changed.value.includes(row.id)),
                     uncertain: uncertain.value,
                 }),
             );
@@ -97,7 +137,9 @@ export function useRecovery(
         saved.value = false;
         offer.value = null;
         uncertain.value = false;
-        changed.value = [];
+        pending.value.clear();
+        requiresSource.value = false;
+        requestKey.value = newRequestKey();
         try {
             sessionStorage.removeItem(key);
         } catch {
@@ -140,22 +182,30 @@ export function useRecovery(
             while (ids.length)
                 items.push(...(await lookup(ids.splice(0, 20).join(','))));
             if (disposed || draft !== offer.value) return;
+            requestKey.value = draft.requestKey ?? newRequestKey();
+            requiresSource.value = draft.requiresSource === true;
             const stores = new Set(props.stores.map((s) => String(s.id)));
             for (const field of ['store_id', 'source_store_id'] as const) {
                 if (draft.form[field] && !stores.has(draft.form[field])) {
+                    if (field === 'source_store_id')
+                        requiresSource.value = true;
                     draft.form[field] = '';
                     failed.value = true;
                 }
             }
             apply(draft, items);
-            changed.value = rows
-                .filter(
-                    (row, i) =>
-                        row.item_id &&
-                        (!items.some((x) => String(x.id) === row.item_id) ||
-                            draft.stock[i] !== quantity(row)),
-                )
-                .map((r) => r.id);
+            const found = new Set(items.map((item) => String(item.id)));
+            rows.forEach((row, i) => {
+                const missing = !found.has(row.item_id);
+                if (
+                    row.item_id &&
+                    (missing ||
+                        draft.review?.[i] ||
+                        draft.stock[i] !== quantity(row))
+                ) {
+                    pending.value.set(row.id, { item: row.item_id, missing });
+                }
+            });
             offer.value = null;
             markPending(draft.uncertain);
         } catch {
@@ -172,6 +222,12 @@ export function useRecovery(
         failed,
         uncertain,
         changed,
+        blocked,
+        missingSource,
+        requiresSource,
+        requestKey,
+        acknowledge,
+        isMissing: (row: Row) => pending.value.get(row.id)?.missing,
         restore,
         clear,
         markPending,

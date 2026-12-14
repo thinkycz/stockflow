@@ -24,10 +24,9 @@ use Thinkycz\LaravelCore\Support\Typer;
 class ShiftIndexController
 {
     /**
-     * Page size for incoming requests. Assigned shifts load the complete
-     * store month so bulk selection never silently omits assignments.
+     * One complete store month for both shifts and requests.
      */
-    public const int TAKE = 1000;
+    public const int TAKE = 1;
 
     /**
      * Render the shifts calendar for the active store and month.
@@ -139,7 +138,7 @@ class ShiftIndexController
                 ShiftRequest::scopeForStore($shiftRequestQuery, $store->getKey());
                 ShiftRequest::scopeForMonth($shiftRequestQuery, $year, $month);
                 ShiftRequest::querySelect($shiftRequestQuery);
-                $shiftRequests = $shiftRequestQuery->orderBy('date')->orderBy('start_time')->take(self::TAKE)->get()
+                $shiftRequests = $shiftRequestQuery->orderBy('date')->orderBy('start_time')->orderBy('id')->get()
                     ->map(static fn(ShiftRequest $shiftRequest): array => [
                         'id' => $shiftRequest->getKey(),
                         'worker_id' => $shiftRequest->getWorkerId(),

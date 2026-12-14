@@ -32,7 +32,7 @@ final class MaintainAssistantTurnsJob implements ShouldQueue
             ->where('created_at', '<', \now()->subDay())
             ->delete();
 
-        $abandonedBefore = \now()->subSeconds(Config::inject()->assertInt('ai.assistant.timeout_seconds') + 60);
+        $abandonedBefore = \now()->subSeconds(Config::inject()->assertInt('queue.connections.assistant.retry_after'));
 
         AssistantActionAudit::query()->where('status', AssistantActionStatusEnum::RUNNING->value)
             ->where('classification', AssistantActionClassificationEnum::EXTERNAL_SIDE_EFFECT->value)

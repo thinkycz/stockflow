@@ -44,6 +44,7 @@ final class CreateStockMovement
 
         return [
             'mode' => $mode,
+            'request_key' => $parser->assertNullableString('request_key'),
             'store_id' => Typer::parseNullableInt($parser->mixed('store_id')),
             'source_store_id' => Typer::parseNullableInt($parser->mixed('source_store_id')),
             'note' => $parser->assertNullableString('note'),
@@ -61,6 +62,7 @@ final class CreateStockMovement
     {
         $validity = StockMovementValidity::inject($actor->resolveScopeUser()->getKey());
         $rules = [
+            'request_key' => ['nullable', 'string', 'regex:/^[a-f0-9]{32}$/D'],
             'note' => $validity->note()->nullable()->toArray(),
             'occurred_at' => $actor->isAdmin()
                 ? ['nullable', 'date', 'before_or_equal:now']
@@ -72,6 +74,7 @@ final class CreateStockMovement
         if ($mode === 'adjustment') {
             $rules['mode'] = $validity->baseValidity->mode(['adjustment'])->nullable()->toArray();
             $rules['store_id'] = $validity->activeStoreId()->required()->toArray();
+            $rules['items.*.expected_quantity'] = $validity->rowQuantityAfter()->nullable()->toArray();
             $rules['items.*.quantity_after'] = $validity->rowQuantityAfter()->required()->toArray();
             $rules['items.*.adjustment_reason'] = $validity->rowAdjustmentReason()->required()->toArray();
         } elseif ($mode === 'consumption') {

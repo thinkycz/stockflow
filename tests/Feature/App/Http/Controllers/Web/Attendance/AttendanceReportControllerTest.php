@@ -70,3 +70,17 @@ use Illuminate\Support\Facades\DB;
     \expect(AttendanceSession::query()->count())->toBe(0)
         ->and(DB::table('attendance_sessions')->where('store_id', $active->getKey())->count())->toBe(0);
 });
+
+\test('an empty report does not include unrelated shifts or truncate worker options', function (): void {
+    [$admin] = \createIsolatedUserWithWarehouse();
+    $store = Store::factory()->create(['user_id' => $admin->getKey()]);
+    $worker = Worker::factory()->create(['user_id' => $admin->getKey()]);
+    Shift::factory()->create(['user_id' => $admin->getKey(), 'store_id' => $store->getKey(), 'worker_id' => $worker->getKey(), 'date' => '2026-03-10']);
+    $attributes = $worker->getAttributes();
+    unset($attributes['id']);
+    for ($batch = 0; $batch < 10; ++$batch) {
+        DB::table('workers')->insert(\array_fill(0, 100, $attributes));
+    }
+    $this->withSession(\activeStoreSession($store))->be($admin, 'users')->get('/attendance/report?month=2026-07', $this->inertiaHeaders())
+        ->assertOk()->assertJsonCount(0, 'props.shift_candidates')->assertJsonCount(1001, 'props.workers')->assertJsonCount(1001, 'props.active_workers');
+});

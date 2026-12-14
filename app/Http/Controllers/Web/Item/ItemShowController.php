@@ -38,6 +38,7 @@ class ItemShowController
             'stock_movements.store_id',
             'stock_movements.source_store_id',
             'stock_movements.total_quantity',
+            'stock_movements.exact_quantity',
             'stock_movements.created_at',
         ])->with(['store', 'sourceStore'])
             ->orderByDesc('stock_movements.created_at')

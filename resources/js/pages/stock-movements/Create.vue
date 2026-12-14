@@ -68,6 +68,9 @@ const {
     unavailable,
     restore,
     changed,
+    blocked,
+    missingSource,
+    requiresSource,
 } = recovery;
 async function shortcut(event: KeyboardEvent) {
     if (
@@ -109,7 +112,12 @@ async function shortcut(event: KeyboardEvent) {
 
 <template>
     <AppLayout :title="pageTitle">
-        <div class="flex flex-col gap-6">
+        <div
+            :data-unsaved-store-edits="
+                form.processing || (unavailable && !offer)
+            "
+            class="flex flex-col gap-6"
+        >
             <div>
                 <BackLink
                     v-if="props.is_admin"
@@ -202,9 +210,14 @@ async function shortcut(event: KeyboardEvent) {
                     @click="discard"
                     >{{ t('workflow.discard') }}</Button
                 >
-                <span v-if="failed" class="text-error-red">{{
-                    t('workflow.verify')
+                <span v-if="missingSource" class="text-error-red">{{
+                    t('workflow.replace_source')
                 }}</span>
+                <span
+                    v-else-if="failed && (!form.store_id || offer)"
+                    class="text-error-red"
+                    >{{ t('workflow.verify') }}</span
+                >
                 <Button
                     type="button"
                     variant="secondary"
@@ -239,7 +252,9 @@ async function shortcut(event: KeyboardEvent) {
                                         {
                                             value: '',
                                             label: t(
-                                                'stock_movements.form.no_source',
+                                                requiresSource
+                                                    ? 'workflow.replace_source'
+                                                    : 'stock_movements.form.no_source',
                                             ),
                                         },
                                         ...stores.map((s) => ({
@@ -460,6 +475,19 @@ async function shortcut(event: KeyboardEvent) {
                                                 id: row.item_id,
                                             })
                                         }}
+                                        <Button
+                                            v-if="
+                                                !recovery.isMissing(row) &&
+                                                form.store_id &&
+                                                !missingSource
+                                            "
+                                            type="button"
+                                            variant="secondary"
+                                            @click="recovery.acknowledge(row)"
+                                            >{{
+                                                t('workflow.reviewed')
+                                            }}</Button
+                                        >
                                     </p>
                                     <Combobox
                                         v-model="row.item_id"
@@ -599,6 +627,7 @@ async function shortcut(event: KeyboardEvent) {
                                 :disabled="
                                     form.processing ||
                                     uncertain ||
+                                    blocked ||
                                     hasOutOfStockErrors
                                 "
                             >

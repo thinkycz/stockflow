@@ -1,3 +1,4 @@
+import { useSharedProps } from '@/composables/useSharedProps';
 import { useRecovery } from './useRecovery';
 import { useForm } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
@@ -75,10 +76,14 @@ export function useMovementDraft(props: MovementDraftProps) {
 
     const route = useRoute();
 
+    const { activeStore } = useSharedProps();
+    const currentStore = props.stores.find(
+        (store) => store.id === activeStore.value?.id,
+    );
     const defaultWarehouseId = String(
         props.defaults.mode === 'consumption' ||
             props.defaults.mode === 'incoming'
-            ? (props.stores[0]?.id ?? '')
+            ? (currentStore?.id ?? props.stores[0]?.id ?? '')
             : (props.defaults.warehouse_id ?? ''),
     );
 
@@ -143,6 +148,7 @@ export function useMovementDraft(props: MovementDraftProps) {
             return null;
         }
         if (!form.source_store_id) {
+            if (recovery.missingSource.value) return null;
             return 'incoming';
         }
 
@@ -181,9 +187,10 @@ export function useMovementDraft(props: MovementDraftProps) {
 
         return {
             id: `row-${rowCounter}`,
-            item_id: props.defaults.item_id
-                ? String(props.defaults.item_id)
-                : '',
+            item_id:
+                rowCounter === 1 && props.defaults.item_id
+                    ? String(props.defaults.item_id)
+                    : '',
             quantity: '',
             quantity_after: '0.000',
             adjustment_reason: props.reasons[0] ?? 'other',
@@ -216,7 +223,7 @@ export function useMovementDraft(props: MovementDraftProps) {
             map[item.id] = item;
         }
         for (const item of searchResults.value) {
-            map[item.id] = item;
+            map[item.id] ??= item;
         }
         for (const item of props.items) {
             map[item.id] ??= item;
@@ -409,13 +416,14 @@ export function useMovementDraft(props: MovementDraftProps) {
         const items = rows.map((row) => {
             if (isAdjustmentMode.value) {
                 return {
-                    item_id: row.item_id,
+                    item_id: String(row.item_id ?? ''),
+                    expected_quantity: displayedQuantity(row),
                     quantity_after: row.quantity_after,
                     adjustment_reason: row.adjustment_reason,
                 };
             }
             return {
-                item_id: row.item_id,
+                item_id: String(row.item_id ?? ''),
                 quantity: row.quantity,
             };
         });
@@ -512,25 +520,26 @@ export function useMovementDraft(props: MovementDraftProps) {
             form.processing ||
             recovery.offer.value ||
             recovery.uncertain.value ||
+            recovery.blocked.value ||
             hasOutOfStockErrors.value
         ) {
             return;
         }
         serverError.value = null;
         recovery.markPending(true);
-        form.transform((data) => buildPayload(data)).post(
-            route('stock-movements.store'),
-            {
-                onSuccess: () => recovery.clear(),
-                onError: (errors): void => {
-                    recovery.markPending(false);
-                    const firstKey = Object.keys(errors)[0];
-                    if (firstKey) {
-                        serverError.value = String(errors[firstKey]);
-                    }
-                },
+        form.transform((data) => ({
+            ...buildPayload(data),
+            request_key: recovery.requestKey.value,
+        })).post(route('stock-movements.store'), {
+            onSuccess: () => recovery.clear(),
+            onError: (errors): void => {
+                recovery.markPending(false);
+                const firstKey = Object.keys(errors)[0];
+                if (firstKey) {
+                    serverError.value = String(errors[firstKey]);
+                }
             },
-        );
+        });
     }
 
     watch(

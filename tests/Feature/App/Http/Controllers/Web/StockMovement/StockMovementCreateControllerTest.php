@@ -428,7 +428,7 @@ use Database\Factories\UserFactory;
     ])->assertRedirect('/dashboard');
 
     \expect(StockMovement::query()->latest('id')->first()?->getUserId())->toBe($admin->getKey());
-    \expect(StoreItem::query()->where('store_id', $warehouse->getKey())->where('item_id', $item->getKey())->value('quantity'))->toBe(3);
+    \expect(StoreItem::query()->where('store_id', $warehouse->getKey())->where('item_id', $item->getKey())->sole()->getQuantity())->toBe(3);
 
     $this->be($limited, 'users')->post('/stock-movements', [
         'mode' => 'consumption',
@@ -486,7 +486,7 @@ use Database\Factories\UserFactory;
         ->and(StoreItem::query()
             ->where('store_id', $store->getKey())
             ->where('item_id', $item->getKey())
-            ->value('quantity'))->toBe(6.5);
+            ->sole()->getQuantity())->toBe(6.5);
 });
 
 \test('limited user stock movement preload exposes only assigned store availability', function (): void {
@@ -524,4 +524,19 @@ use Database\Factories\UserFactory;
     ])->assertForbidden();
 
     \expect(StockMovement::query()->count())->toBe(0);
+});
+
+\test('movement retries preserve a single fractional receipt and reject changed requests or stale adjustments', function (): void {
+    [$user, $warehouse] = \createIsolatedUserWithWarehouse();
+    $item = Item::factory()->create(['user_id' => $user->getKey()]);
+    $payload = ['mode' => 'incoming', 'request_key' => \str_repeat('a', 32), 'store_id' => $warehouse->getKey(), 'items' => [['item_id' => $item->getKey(), 'quantity' => '1.375']]];
+    $this->be($user, 'users')->withHeaders($this->inertiaHeaders());
+    foreach ([1, 2] as $attempt) {
+        $this->post('/stock-movements', $payload)->assertRedirect()->assertSessionHasNoErrors();
+    }
+    \expect($item->getWarehouseQuantity())->toBe(1.375);
+    \expect(StockMovement::query()->sole()->getTotalQuantity())->toBe(1.375);
+    $this->post('/stock-movements', [...$payload, 'note' => 'changed'])->assertSessionHasErrors('request_key');
+    $this->post('/stock-movements', ['mode' => 'adjustment', 'store_id' => $warehouse->getKey(), 'items' => [['item_id' => $item->getKey(), 'expected_quantity' => '1.000', 'quantity_after' => '2', 'adjustment_reason' => 'other']]])->assertSessionHasErrors('items.0.expected_quantity');
+    \expect(StockMovement::query()->count())->toBe(1);
 });

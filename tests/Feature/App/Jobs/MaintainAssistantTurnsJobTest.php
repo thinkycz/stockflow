@@ -112,6 +112,7 @@ use Thinkycz\LaravelCore\Support\Typer;
         Carbon::setTestNow();
     }
 })->with([
+    'still within worker timeout' => [140, AssistantActionStatusEnum::RUNNING],
     'recent running external audit' => [10, AssistantActionStatusEnum::RUNNING],
     'stale external audit becomes uncertain' => [600, AssistantActionStatusEnum::UNCERTAIN],
 ]);

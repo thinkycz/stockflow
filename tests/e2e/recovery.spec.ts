@@ -119,3 +119,73 @@ test('blocked storage keeps stock entry usable', async ({ page }) => {
     await page.locator('#note').fill('still usable');
     await expect(page.locator('#note')).toHaveValue('still usable');
 });
+
+test('a lost transfer source and unreviewed stock stay blocked across restores', async ({
+    page,
+}) => {
+    await page.goto('/login');
+    await page.getByLabel('Email').fill('test@test.com');
+    await page.getByLabel('Password', { exact: true }).fill('password');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.waitForURL(/dashboard$/);
+    await page.goto('/stock-movements/create');
+    await page.locator('#note').fill('interrupted transfer');
+    await expect(
+        page.getByText('Draft saved in this tab', { exact: false }),
+    ).toBeVisible();
+    const key = await page.evaluate(() => {
+        const name = Object.keys(sessionStorage).find((k) =>
+            k.endsWith('movement:transfer'),
+        );
+        if (!name) throw Error('Draft missing');
+        const draft = JSON.parse(sessionStorage.getItem(name)!);
+        draft.form.source_store_id = '99999999';
+        draft.stock = [99];
+        draft.rows[0].item_id = '55';
+        draft.rows[0].quantity = '1';
+        sessionStorage.setItem(name, JSON.stringify(draft));
+        return draft.requestKey;
+    });
+    await page.route('**/items/search?**', (route) =>
+        route.fulfill({
+            json: {
+                items: [
+                    {
+                        id: 55,
+                        title: 'Recovery fixture',
+                        quantities_by_store: {},
+                    },
+                ],
+            },
+        }),
+    );
+    for (let i = 0; i < 2; i++) {
+        await page.reload();
+        await page.getByRole('button', { name: 'Restore draft' }).click();
+        await expect(page.locator('#source_store_id')).toHaveValue('');
+        await expect(
+            page
+                .getByText('Choose a replacement source store', { exact: true })
+                .filter({ visible: true })
+                .first(),
+        ).toBeVisible();
+        await expect(
+            page.getByText('Item 55 is unavailable or stock changed.', {
+                exact: false,
+            }),
+        ).toBeVisible();
+        await expect(
+            page.locator('main button[type=submit]').last(),
+        ).toBeDisabled();
+        expect(
+            await page.evaluate(
+                () =>
+                    JSON.parse(
+                        Object.entries(sessionStorage).find(([name]) =>
+                            name.endsWith('movement:transfer'),
+                        )![1],
+                    ).requestKey,
+            ),
+        ).toBe(key);
+    }
+});

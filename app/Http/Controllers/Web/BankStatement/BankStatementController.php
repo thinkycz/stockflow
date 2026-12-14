@@ -144,7 +144,7 @@ final class BankStatementController
     {
         $rows = $this->draftRows($request);
         try {
-            $service->updateDraft($this->activeStatement($request, $service), $rows, User::mustAuth());
+            $service->updateDraft($this->activeStatement($request, $service), $rows, User::mustAuth(), (string) $request->string('review_revision'));
         } catch (InvalidArgumentException $exception) {
             Thrower::default()->message('statement', \__($exception->getMessage()))->throw();
         }
@@ -160,7 +160,9 @@ final class BankStatementController
     {
         $statement = $this->activeStatement($request, $service, false);
         try {
-            $service->delete($statement, User::mustAuth());
+            $service->delete($statement, User::mustAuth(), (string) $request->string('review_revision'));
+        } catch (InvalidArgumentException $exception) {
+            Thrower::default()->message('statement', \__($exception->getMessage()))->throw();
         } catch (RuntimeException) {
             Thrower::default()->message('statement', \__('statement_delete_failed'))->throw();
         }
@@ -191,8 +193,8 @@ final class BankStatementController
     public function confirm(Request $request, BankStatementService $service): RedirectResponse
     {
         $this->runLifecycle(
-            static function (BankStatement $statement, User $user) use ($service): void {
-                $service->confirm($statement, $user);
+            static function (BankStatement $statement, User $user) use ($service, $request): void {
+                $service->confirm($statement, $user, (string) $request->string('review_revision'));
             },
             $request,
             $service,
@@ -208,8 +210,8 @@ final class BankStatementController
     public function reopen(Request $request, BankStatementService $service): RedirectResponse
     {
         $this->runLifecycle(
-            static function (BankStatement $statement, User $user) use ($service): void {
-                $service->reopen($statement, $user);
+            static function (BankStatement $statement, User $user) use ($service, $request): void {
+                $service->reopen($statement, $user, (string) $request->string('review_revision'));
             },
             $request,
             $service,
@@ -227,7 +229,7 @@ final class BankStatementController
         $statement = $this->activeStatement($request, $service);
 
         try {
-            $queued = $service->retry($statement, User::mustAuth());
+            $queued = $service->retry($statement, User::mustAuth(), (string) $request->string('review_revision'));
         } catch (InvalidArgumentException $exception) {
             Thrower::default()->message('statement', \__($exception->getMessage()))->throw();
         }
@@ -251,6 +253,7 @@ final class BankStatementController
     {
         return [
             'id' => $statement->getKey(),
+            'review_revision' => $statement->getReviewRevision(),
             'status' => $statement->getStatus()->value,
             'bank_name' => $statement->getBankName(),
             'statement_number' => $statement->getStatementNumber(),

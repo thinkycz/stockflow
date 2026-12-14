@@ -50,12 +50,12 @@ class PayrollIndexController
             $workerQuery = Worker::query();
             Worker::scopeForUser($workerQuery, $admin);
             Worker::scopeActive($workerQuery);
-            Worker::querySelect($workerQuery);
+            $workerQuery->select(['id', 'first_name', 'last_name']);
             $availableWorkers = $workerQuery
                 ->whereNotIn('id', $workerIds)
                 ->orderBy('last_name')
                 ->orderBy('first_name')
-                ->take(1000)
+                ->orderBy('id')
                 ->get()
                 ->map(static fn(Worker $worker): array => [
                     'id' => $worker->getKey(),

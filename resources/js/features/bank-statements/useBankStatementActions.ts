@@ -10,7 +10,10 @@ export function useBankStatementActions() {
     const dialog = useDialog();
     const route = useRoute();
     const busy = ref(false);
-    async function deleteStatement(id: number): Promise<void> {
+    async function deleteStatement(
+        id: number,
+        revision: string,
+    ): Promise<void> {
         if (
             busy.value ||
             !(await dialog.confirm({
@@ -25,6 +28,7 @@ export function useBankStatementActions() {
         router.delete(
             route('bank-statements.destroy', { bankStatement: id }),
             withActionErrorToast({
+                data: { review_revision: revision },
                 preserveState: false,
                 onFinish: () => {
                     busy.value = false;
@@ -32,7 +36,7 @@ export function useBankStatementActions() {
             }),
         );
     }
-    async function reanalyze(id: number): Promise<void> {
+    async function reanalyze(id: number, revision: string): Promise<void> {
         if (
             busy.value ||
             !(await dialog.confirm({
@@ -46,7 +50,7 @@ export function useBankStatementActions() {
         busy.value = true;
         router.post(
             route('bank-statements.retry', { bankStatement: id }),
-            {},
+            { review_revision: revision },
             withActionErrorToast({
                 preserveState: false,
                 onFinish: () => {

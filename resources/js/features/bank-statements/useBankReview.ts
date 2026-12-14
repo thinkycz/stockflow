@@ -69,6 +69,7 @@ type ReconciliationRow = {
 };
 export type BankReviewProps = {
     statement: {
+        review_revision: string;
         id: number;
         status: string;
         bank_name: string | null;
@@ -123,11 +124,14 @@ export function useBankReview(props: BankReviewProps) {
     form.defaults({
         transactions: props.transactions.map((row) => ({ ...row })),
     });
+    const revision = ref(props.statement.review_revision);
+    form.transform((data) => ({ ...data, review_revision: revision.value }));
     const savedRows = ref(props.transactions.map((row) => ({ ...row })));
     const automaticSources = ref<Record<number, PeriodCandidate>>({});
 
     function synchronize(force = false): void {
         if (!force && form.isDirty && props.statement.editable) return;
+        revision.value = props.statement.review_revision;
         savedRows.value = props.transactions.map((row) => ({ ...row }));
         form.transactions = savedRows.value.map((row) => ({ ...row }));
         form.defaults({
@@ -524,7 +528,7 @@ export function useBankReview(props: BankReviewProps) {
             route('bank-statements.confirm', {
                 bankStatement: props.statement.id,
             }),
-            {},
+            { review_revision: revision.value },
             withActionErrorToast({ preserveScroll: true }),
         );
     }
@@ -543,7 +547,7 @@ export function useBankReview(props: BankReviewProps) {
             route('bank-statements.reopen', {
                 bankStatement: props.statement.id,
             }),
-            {},
+            { review_revision: revision.value },
             withActionErrorToast({ preserveScroll: true }),
         );
     }
@@ -573,6 +577,7 @@ export function useBankReview(props: BankReviewProps) {
         categoryOptions,
         filterOptions,
         resultFilterOptions,
+        revision,
         confirmationBlocked,
         confirmationReasons,
         reviewCounts,

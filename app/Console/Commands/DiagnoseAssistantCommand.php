@@ -78,7 +78,7 @@ final class DiagnoseAssistantCommand extends Command
         $heartbeatIsFresh = \is_string($heartbeat) && Carbon::parse($heartbeat)->greaterThan(\now()->subMinutes(3));
         $this->check('Assistant queue heartbeat', $heartbeatIsFresh, $failed);
 
-        $staleBefore = \now()->subSeconds($config->assertInt('ai.assistant.timeout_seconds') + 60);
+        $staleBefore = \now()->subSeconds($config->assertInt('queue.connections.assistant.retry_after'));
         $staleTurns = AssistantTurn::query()
             ->whereIn('status', [
                 AssistantTurnStatusEnum::QUEUED->value,

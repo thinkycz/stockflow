@@ -53,7 +53,7 @@ class BankStatement extends BaseModel
         return $query->select([
             'id', 'user_id', 'store_id', 'uploaded_by_user_id', 'status', 'bank_name', 'currency',
             'statement_number', 'period_from', 'period_to', 'original_name', 'last_error', 'attempt_count',
-            'parse_generation', 'queued_at', 'started_at', 'parsed_at', 'confirmed_at', 'created_at', 'updated_at',
+            'review_revision', 'parse_generation', 'queued_at', 'started_at', 'parsed_at', 'confirmed_at', 'created_at', 'updated_at',
         ]);
     }
 
@@ -305,6 +305,22 @@ class BankStatement extends BaseModel
     public function getParseGeneration(): int
     {
         return $this->assertInt('parse_generation');
+    }
+
+    /**
+     * Number of manual changes, including edits within one second.
+     */
+    public function getReviewVersion(): int
+    {
+        return Typer::parseInt($this->getAttribute('review_revision') ?? 0);
+    }
+
+    /**
+     * Bind edits to the exact import generation and workflow state displayed.
+     */
+    public function getReviewRevision(): string
+    {
+        return $this->getStatus()->value . ':' . $this->getParseGeneration() . ':' . $this->getReviewVersion();
     }
 
     /**

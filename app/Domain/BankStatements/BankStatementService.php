@@ -135,12 +135,12 @@ final class BankStatementService
     /**
      * Delete the owned import, staging durable private-file cleanup before commit.
      */
-    public function delete(BankStatement $statement, User $actor): void
+    public function delete(BankStatement $statement, User $actor, string|null $revision = null): void
     {
         $this->assertAdministrator($actor, $statement->getUserId());
-        DB::transaction(function () use ($statement, $actor): void {
+        DB::transaction(function () use ($statement, $actor, $revision): void {
             Store::query()->whereKey($statement->getStoreId())->lockForUpdate()->firstOrFail();
-            $statement = $this->lockedStatement($statement);
+            $statement = $this->lockedStatement($statement, $revision);
             $path = $statement->getOriginalPath();
             $marker = 'bank-statement-deletions/' . \hash('sha256', $path);
             $disk = Resolver::resolveFilesystemManager()->disk(FilesystemDiskEnum::Private->value);
@@ -284,11 +284,11 @@ final class BankStatementService
      *
      * @param list<array<string, mixed>> $rows
      */
-    public function updateDraft(BankStatement $statement, array $rows, User $actor): void
+    public function updateDraft(BankStatement $statement, array $rows, User $actor, string|null $revision = null): void
     {
-        DB::transaction(function () use ($statement, $rows, $actor): void {
+        DB::transaction(function () use ($statement, $rows, $actor, $revision): void {
             $this->lockActiveStore($statement->getStoreId());
-            $statement = $this->lockedStatement($statement);
+            $statement = $this->lockedStatement($statement, $revision);
             $this->assertAdministrator($actor, $statement->getUserId());
             if ($statement->getStatus() !== BankStatementStatusEnum::REVIEW) {
                 throw new InvalidArgumentException('statement_not_editable');
@@ -327,18 +327,18 @@ final class BankStatementService
                 $warnings[] = 'unsupported_currency';
             }
 
-            $statement->update(['parse_warnings' => $warnings]);
+            $statement->update(['review_revision' => $statement->getReviewVersion() + 1, 'parse_warnings' => $warnings]);
         });
     }
 
     /**
      * Confirm a structurally valid reviewed statement.
      */
-    public function confirm(BankStatement $statement, User $actor): void
+    public function confirm(BankStatement $statement, User $actor, string|null $revision = null): void
     {
-        DB::transaction(function () use ($statement, $actor): void {
+        DB::transaction(function () use ($statement, $actor, $revision): void {
             $this->lockActiveStore($statement->getStoreId());
-            $statement = $this->lockedStatement($statement);
+            $statement = $this->lockedStatement($statement, $revision);
             $this->assertAdministrator($actor, $statement->getUserId());
             if ($statement->getStatus() !== BankStatementStatusEnum::REVIEW) {
                 throw new InvalidArgumentException('statement_not_confirmable');
@@ -358,6 +358,7 @@ final class BankStatementService
 
             $statement->update([
                 'status' => BankStatementStatusEnum::CONFIRMED->value,
+                'review_revision' => $statement->getReviewVersion() + 1,
                 'confirmed_by_user_id' => $actor->getKey(),
                 'confirmed_at' => \now(),
             ]);
@@ -368,11 +369,11 @@ final class BankStatementService
     /**
      * Return a confirmed statement to editable review.
      */
-    public function reopen(BankStatement $statement, User $actor): void
+    public function reopen(BankStatement $statement, User $actor, string|null $revision = null): void
     {
-        DB::transaction(function () use ($statement, $actor): void {
+        DB::transaction(function () use ($statement, $actor, $revision): void {
             $this->lockActiveStore($statement->getStoreId());
-            $statement = $this->lockedStatement($statement);
+            $statement = $this->lockedStatement($statement, $revision);
             $this->assertAdministrator($actor, $statement->getUserId());
             if ($statement->getStatus() !== BankStatementStatusEnum::CONFIRMED) {
                 throw new InvalidArgumentException('statement_not_reopenable');
@@ -380,6 +381,7 @@ final class BankStatementService
 
             $statement->update([
                 'status' => BankStatementStatusEnum::REVIEW->value,
+                'review_revision' => $statement->getReviewVersion() + 1,
                 'reopened_by_user_id' => $actor->getKey(),
                 'reopened_at' => \now(),
                 'confirmed_by_user_id' => null,
@@ -392,13 +394,13 @@ final class BankStatementService
     /**
      * Queue a new parsing attempt without discarding the current draft first.
      */
-    public function retry(BankStatement $statement, User $actor): bool
+    public function retry(BankStatement $statement, User $actor, string|null $revision = null): bool
     {
-        $statement = DB::transaction(function () use ($statement, $actor): BankStatement {
+        $statement = DB::transaction(function () use ($statement, $actor, $revision): BankStatement {
             $this->lockActiveStore($statement->getStoreId());
             $requestedStatus = $statement->getStatus();
             $requestedGeneration = $statement->getParseGeneration();
-            $statement = $this->lockedStatement($statement);
+            $statement = $this->lockedStatement($statement, $revision);
             $this->assertAdministrator($actor, $statement->getUserId());
             // Reanalysis of a confirmed statement must be requested after confirmation.
             if (($statement->getStatus() === BankStatementStatusEnum::CONFIRMED && $requestedStatus !== BankStatementStatusEnum::CONFIRMED) ||
@@ -586,12 +588,17 @@ final class BankStatementService
     /**
      * Resolve the current parent state under a row lock.
      */
-    private function lockedStatement(BankStatement $statement): BankStatement
+    private function lockedStatement(BankStatement $statement, string|null $revision = null): BankStatement
     {
-        return Typer::assertInstance(
+        $locked = Typer::assertInstance(
             BankStatement::query()->whereKey($statement->getKey())->lockForUpdate()->firstOrFail(),
             BankStatement::class,
         );
+        if ($revision !== null && $revision !== $locked->getReviewRevision()) {
+            throw new InvalidArgumentException('statement_review_changed');
+        }
+
+        return $locked;
     }
 
     /**

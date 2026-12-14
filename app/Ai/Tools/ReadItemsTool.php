@@ -74,7 +74,7 @@ final class ReadItemsTool extends AbstractReadResourceTool
             return $this->detailResult($request, 'catalog', $this->record($query->findOrFail($id))); }
         if ($operation === 'summary') { $items = $query->get();
 
-            return $this->summaryResult($request, 'catalog', ['item_count' => $items->count(), 'total_quantity' => $items->sum(static fn(Item $item): float|int => $item->getTotalQuantity()), 'warehouse_quantity' => $items->sum(static fn(Item $item): int => $item->getWarehouseQuantity()), 'inventory_value' => \round($items->sum(static fn(Item $item): float => $item->getTotalValue()), 2)], $items->isEmpty() ? 'NO_MATCHING_DATA' : null); }
+            return $this->summaryResult($request, 'catalog', ['item_count' => $items->count(), 'total_quantity' => $items->sum(static fn(Item $item): float|int => $item->getTotalQuantity()), 'warehouse_quantity' => $items->sum(static fn(Item $item): float|int => $item->getWarehouseQuantity()), 'inventory_value' => \round($items->sum(static fn(Item $item): float => $item->getTotalValue()), 2)], $items->isEmpty() ? 'NO_MATCHING_DATA' : null); }
         if ($operation !== 'list') { throw new InvalidArgumentException('Unknown item read operation.'); }
         if ($dataset === 'store_stock') { return $this->storeStock($request); } if ($dataset !== 'catalog') { throw new InvalidArgumentException('Unknown item dataset.'); }
 

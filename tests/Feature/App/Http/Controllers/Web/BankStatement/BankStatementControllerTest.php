@@ -58,7 +58,7 @@ use Thinkycz\LaravelCore\Support\Typer;
     $this->withSession(\activeStoreSession($store));
 
     $response = $this->be($admin, 'users')
-        ->post('/bank-statements/' . $statement->getKey() . '/retry')
+        ->post('/bank-statements/' . $statement->getKey() . '/retry', ['review_revision' => $statement->refresh()->getReviewRevision()])
         ->assertRedirect();
     \assertInertiaFlash($response, 'error', \__('The bank statement could not be queued. Retry it from the import page.'));
 
@@ -138,7 +138,7 @@ use Thinkycz\LaravelCore\Support\Typer;
         ->assertJsonPath('props.statement.editable', false);
 
     $this->be($admin, 'users')
-        ->post('/bank-statements/' . $statement->getKey() . '/confirm')
+        ->post('/bank-statements/' . $statement->getKey() . '/confirm', ['review_revision' => $statement->refresh()->getReviewRevision()])
         ->assertNotFound();
 });
 
@@ -172,8 +172,11 @@ use Thinkycz\LaravelCore\Support\Typer;
         ]],
     ];
 
-    $this->be($admin, 'users')->put('/bank-statements/' . $statement->getKey(), $payload)->assertRedirect();
-    $this->be($admin, 'users')->post('/bank-statements/' . $statement->getKey() . '/confirm')->assertRedirect();
+    $payload['review_revision'] = $statement->getReviewRevision();
+    $this->be($admin, 'users')->put('/bank-statements/' . $statement->getKey(), $payload)->assertRedirect()->assertSessionHasNoErrors();
+    $this->putJson('/bank-statements/' . $statement->getKey(), $payload)->assertJsonValidationErrors('statement');
+    $this->postJson('/bank-statements/' . $statement->getKey() . '/confirm', ['review_revision' => $payload['review_revision']])->assertJsonValidationErrors('statement');
+    $this->be($admin, 'users')->post('/bank-statements/' . $statement->getKey() . '/confirm', ['review_revision' => $statement->refresh()->getReviewRevision()])->assertRedirect();
     \expect($statement->fresh()?->getStatus())->toBe(BankStatementStatusEnum::CONFIRMED)
         ->and(BankStatementTransaction::query()->count())->toBe(1)
         ->and($day->fresh()?->getCard())->toBe(100.0);
@@ -181,7 +184,7 @@ use Thinkycz\LaravelCore\Support\Typer;
         ->put('/bank-statements/' . $statement->getKey(), $payload)
         ->assertUnprocessable()
         ->assertJsonValidationErrors('statement');
-    $this->be($admin, 'users')->post('/bank-statements/' . $statement->getKey() . '/reopen')->assertRedirect();
+    $this->be($admin, 'users')->post('/bank-statements/' . $statement->getKey() . '/reopen', ['review_revision' => $statement->refresh()->getReviewRevision()])->assertRedirect();
     \expect($statement->fresh()?->getStatus())->toBe(BankStatementStatusEnum::REVIEW);
 });
 
@@ -194,7 +197,7 @@ use Thinkycz\LaravelCore\Support\Typer;
     ]);
 
     $this->be($admin, 'users')->withHeader('Accept', 'application/json')
-        ->post('/bank-statements/' . $statement->getKey() . '/confirm')
+        ->post('/bank-statements/' . $statement->getKey() . '/confirm', ['review_revision' => $statement->refresh()->getReviewRevision()])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('statement');
     \expect($statement->fresh()?->getStatus())->toBe(BankStatementStatusEnum::REVIEW);
@@ -207,7 +210,7 @@ use Thinkycz\LaravelCore\Support\Typer;
     ]);
 
     $this->be($admin, 'users')->withHeader('Accept', 'application/json')
-        ->post('/bank-statements/' . $statement->getKey() . '/confirm')
+        ->post('/bank-statements/' . $statement->getKey() . '/confirm', ['review_revision' => $statement->refresh()->getReviewRevision()])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('statement');
     \expect($statement->fresh()?->getStatus())->toBe(BankStatementStatusEnum::REVIEW);
@@ -228,7 +231,7 @@ use Thinkycz\LaravelCore\Support\Typer;
     $this->postJson('/bank-statements/' . $bank->getKey() . '/recommend', ['transactions' => $rows, 'target' => 999])->assertUnprocessable();
     $this->postJson('/bank-statements/' . $bank->getKey() . '/recommend', ['transactions' => [[...$rows[0], 'id' => 999999]], 'target' => 0])->assertNotFound();
     $bank->update(['status' => 'processing']);
-    $this->delete('/bank-statements/' . $bank->getKey())->assertRedirect('/bank-statements');
+    $this->delete('/bank-statements/' . $bank->getKey(), ['review_revision' => $bank->refresh()->getReviewRevision()])->assertRedirect('/bank-statements');
     $this->assertDatabaseMissing('bank_statements', ['id' => $bank->getKey()]);
 });
 

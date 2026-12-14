@@ -49,7 +49,7 @@ class StockMovement extends BaseModel
      */
     public static function querySelect(Builder $query): Builder
     {
-        return $query->select(['id', 'user_id', 'number', 'type', 'occurred_at', 'origin', 'inventory_session_id', 'reversal_of_id', 'store_id', 'source_store_id', 'note', 'reversal_reason', 'reversed_at', 'created_by', 'total_quantity', 'items_count', 'total_value', 'created_at', 'updated_at']);
+        return $query->select(['id', 'user_id', 'number', 'type', 'occurred_at', 'origin', 'inventory_session_id', 'reversal_of_id', 'store_id', 'source_store_id', 'note', 'reversal_reason', 'reversed_at', 'created_by', 'total_quantity', 'exact_quantity', 'items_count', 'total_value', 'created_at', 'updated_at']);
     }
 
     /**
@@ -415,9 +415,19 @@ class StockMovement extends BaseModel
     /**
      * Total quantity getter.
      */
-    public function getTotalQuantity(): int
+    public function getTotalQuantity(): float|int
     {
-        return Typer::assertInt($this->getAttribute('total_quantity'));
+        $quantity = Typer::parseFloat($this->getAttribute('exact_quantity') ?? $this->getAttribute('total_quantity'));
+
+        return $quantity === \floor($quantity) ? (int) $quantity : $quantity;
+    }
+
+    /**
+     * Identify retries of the same normalized command.
+     */
+    public function matchesRequest(string $hash): bool
+    {
+        return $hash === $this->getAttribute('request_hash');
     }
 
     /**

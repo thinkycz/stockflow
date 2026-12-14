@@ -14,6 +14,7 @@ import Label from '@/components/ui/Label.vue';
 import Modal from '@/components/ui/Modal.vue';
 import MonthPicker from '@/components/ui/MonthPicker.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
+import WorkerSelect from '@/components/ui/WorkerSelect.vue';
 import Select from '@/components/ui/Select.vue';
 import StoreContextIndicator from '@/components/ui/StoreContextIndicator.vue';
 import { formatMoney, formatDate } from '@/lib/format';
@@ -104,7 +105,7 @@ const {
                             <Label for="report-worker">{{
                                 t('attendance.worker')
                             }}</Label>
-                            <Select
+                            <WorkerSelect
                                 id="report-worker"
                                 v-model="reportWorkerId"
                                 :options="[
@@ -603,7 +604,7 @@ const {
             <form class="space-y-4" @submit.prevent="saveCorrection">
                 <div>
                     <Label>{{ t('attendance.worker') }}</Label>
-                    <Select
+                    <WorkerSelect
                         v-model="correctionForm.worker_id"
                         :options="correctionWorkerOptions"
                         required

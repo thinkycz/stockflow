@@ -111,7 +111,16 @@ watch(
     { immediate: true },
 );
 
+const renderLimit = ref(50);
+function showMore() {
+    const list = dropdownRef.value;
+    if (list && list.scrollTop + list.clientHeight >= list.scrollHeight - 60)
+        renderLimit.value += 50;
+}
+
 watch(query, (value) => {
+    renderLimit.value = 50;
+    if (dropdownRef.value) dropdownRef.value.scrollTop = 0;
     emit('search', value);
     highlightedIndex.value = -1;
 });
@@ -131,7 +140,11 @@ watch(filteredItems, async () => {
     }
 });
 
-watch(highlightedIndex, (index) => {
+watch(highlightedIndex, async (index) => {
+    if (index >= renderLimit.value) {
+        renderLimit.value = index + 50;
+        await nextTick();
+    }
     if (index < 0 || dropdownRef.value === null) {
         return;
     }
@@ -395,6 +408,7 @@ const showDropdown = computed((): boolean => {
             v-if="showDropdown"
             :id="`${inputId}-listbox`"
             ref="dropdownRef"
+            @scroll="showMore"
             role="listbox"
             :style="{
                 position: 'absolute',
@@ -418,7 +432,7 @@ const showDropdown = computed((): boolean => {
                 {{ props.noResultsText }}
             </li>
             <li
-                v-for="(item, index) in filteredItems"
+                v-for="(item, index) in filteredItems.slice(0, renderLimit)"
                 :id="`${inputId}-option-${index}`"
                 :key="item.id"
                 role="option"

@@ -27,7 +27,7 @@ enum ItemStockStatusEnum: string
     /**
      * Compute status from a quantity value.
      */
-    public static function fromQuantity(int $quantity): self
+    public static function fromQuantity(float|int $quantity): self
     {
         if ($quantity <= 0) {
             return self::OUT_OF_STOCK;

@@ -19,6 +19,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { useRoute } from '@/composables/useRoute';
 
 type StatementSummary = {
+    review_revision: string;
     id: number;
     status: string;
     bank_name: string | null;
@@ -177,7 +178,12 @@ function badgeVariant(
                                 variant="ghost"
                                 size="compact"
                                 :disabled="actionBusy"
-                                @click="deleteStatement(statement.id)"
+                                @click="
+                                    deleteStatement(
+                                        statement.id,
+                                        statement.review_revision,
+                                    )
+                                "
                                 >{{
                                     t('bank_statements.actions.delete')
                                 }}</Button

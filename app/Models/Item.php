@@ -191,12 +191,12 @@ class Item extends BaseModel
     /**
      * Total quantity across all of the owner's warehouse stores.
      */
-    public function getWarehouseQuantity(): int
+    public function getWarehouseQuantity(): float|int
     {
         $cached = $this->getAttribute('warehouse_quantity_sum');
 
         if ($cached !== null) {
-            return Typer::parseInt($cached);
+            return $this->decimalNumber($cached);
         }
 
         $storeQuery = Store::query();
@@ -210,7 +210,7 @@ class Item extends BaseModel
             return 0;
         }
 
-        return Typer::parseInt($this->storeItems()
+        return $this->decimalNumber($this->storeItems()
             ->whereIn('store_id', $warehouseIds)
             ->sum('quantity'));
     }

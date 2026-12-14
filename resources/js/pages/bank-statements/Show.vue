@@ -46,6 +46,7 @@ const {
     categoryOptions,
     filterOptions,
     resultFilterOptions,
+    revision,
     confirmationBlocked,
     confirmationReasons,
     reviewCounts,
@@ -71,7 +72,10 @@ const {
 
 <template>
     <AppLayout :title="t('bank_statements.detail.title')">
-        <div class="flex flex-col gap-6">
+        <div
+            :data-unsaved-store-edits="form.isDirty || form.processing"
+            class="flex flex-col gap-6"
+        >
             <PageHeader
                 :title="t('bank_statements.detail.title')"
                 :subtitle="props.statement.original_name"
@@ -103,7 +107,7 @@ const {
                             )
                         "
                         variant="secondary"
-                        @click="reanalyze(props.statement.id)"
+                        @click="reanalyze(props.statement.id, revision)"
                         :disabled="actionBusy"
                     >
                         <RefreshCw :size="15" />{{
@@ -131,7 +135,7 @@ const {
                     <Button
                         variant="ghost"
                         :disabled="actionBusy"
-                        @click="deleteStatement(props.statement.id)"
+                        @click="deleteStatement(props.statement.id, revision)"
                         ><Trash2 :size="15" />{{
                             t('bank_statements.actions.delete')
                         }}</Button

@@ -7,6 +7,14 @@ use Illuminate\Http\Request;
 
 \define('LARAVEL_START', \microtime(true));
 
+// Let the scheduler and workers prove readiness before accepting HTTP traffic.
+if (\is_file(__DIR__ . '/../storage/framework/stockflow-deploying')) {
+    \http_response_code(503);
+    \header('Retry-After: 60');
+    \header('Cache-Control: no-store');
+    exit('Deployment in progress.');
+}
+
 // Determine if the application is in maintenance mode...
 if (\file_exists($maintenance = __DIR__ . '/../storage/framework/maintenance.php')) {
     require $maintenance;

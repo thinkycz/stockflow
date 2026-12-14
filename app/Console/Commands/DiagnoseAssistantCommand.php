@@ -23,7 +23,7 @@ final class DiagnoseAssistantCommand extends Command
     /**
      * @var string
      */
-    protected $signature = 'stockflow:assistant:diagnose {--live : Run a tenant-scoped read-only data smoke test}';
+    protected $signature = 'stockflow:assistant:diagnose {--wait-for-heartbeat=0 : Wait up to 300 seconds for a new worker heartbeat} {--live : Run a tenant-scoped read-only data smoke test}';
 
     /**
      * @var string
@@ -72,10 +72,30 @@ final class DiagnoseAssistantCommand extends Command
         $this->check('Assistant generation fits job timeout', $config->assertInt('ai.assistant.timeout_seconds') < RunAssistantTurnJob::TIMEOUT, $failed);
         $this->check('Assistant queue retry_after exceeds generation timeout', $worker > 0 && $retryAfter >= \max($worker, RunAssistantTurnJob::TIMEOUT) + 30, $failed);
 
-        $heartbeat = Resolver::resolveCacheManager()
-            ->store($config->assertString('ai.assistant.lock_store'))
-            ->get('assistant:queue:heartbeat');
-        $heartbeatIsFresh = \is_string($heartbeat) && Carbon::parse($heartbeat)->greaterThan(\now()->subMinutes(3));
+        $wait = \filter_var($this->option('wait-for-heartbeat'), \FILTER_VALIDATE_INT);
+        if ($wait === false || $wait < 0 || $wait > 300) {
+            $this->error('Heartbeat wait must be between 0 and 300 seconds.');
+
+            return self::FAILURE;
+        }
+        $cache = Resolver::resolveCacheManager()->store($config->assertString('ai.assistant.lock_store'));
+        $started = \now();
+        $deadline = \hrtime(true) + $wait * 1_000_000_000;
+        $heartbeat = $cache->get('assistant:queue:heartbeat');
+        $previous = $heartbeat;
+        if ($wait > 0) {
+            $this->line('Waiting for a new scheduled assistant heartbeat...');
+            while ($deadline > \hrtime(true)) {
+                \sleep(1);
+                $heartbeat = $cache->get('assistant:queue:heartbeat');
+                if ($previous !== $heartbeat && \is_string($heartbeat) && Carbon::parse($heartbeat)->greaterThan($started)) {
+                    break;
+                }
+            }
+        }
+        $heartbeatIsFresh = ($wait === 0 || $previous !== $heartbeat) && \is_string($heartbeat) && Carbon::parse($heartbeat)->greaterThan(
+            $wait > 0 ? $started : \now()->subMinutes(3),
+        );
         $this->check('Assistant queue heartbeat', $heartbeatIsFresh, $failed);
 
         $staleBefore = \now()->subSeconds($config->assertInt('queue.connections.assistant.retry_after'));

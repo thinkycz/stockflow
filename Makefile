@@ -115,10 +115,8 @@ staging: deploy
 	${MAKE_ARTISAN} up
 
 .PHONY: production
-production: deploy
-	${MAKE_ARTISAN} stockflow:identity:diagnose
-	${MAKE_ARTISAN} stockflow:assistant:diagnose
-	${MAKE_ARTISAN} up
+production: ./.env
+	MAKE_ARTISAN='${MAKE_ARTISAN}' MAKE_COMPOSER='${MAKE_COMPOSER}' bash provision/production.sh
 
 .PHONY: deploy
 deploy: ./.env

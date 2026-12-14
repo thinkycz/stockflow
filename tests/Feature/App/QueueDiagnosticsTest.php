@@ -16,3 +16,8 @@ use Illuminate\Support\Facades\Config;
     Config::set('ai.assistant.timeout_seconds', 150);
     $this->artisan('stockflow:queue:diagnose')->assertFailed();
 });
+
+\test('a sync queue cannot pass production checks even when timeouts are valid', function (): void {
+    Config::set('queue.default', 'sync');
+    $this->artisan('stockflow:queue:diagnose --production')->assertFailed();
+});

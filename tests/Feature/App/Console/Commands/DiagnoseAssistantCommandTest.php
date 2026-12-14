@@ -35,3 +35,14 @@ use Thinkycz\LaravelCore\Support\Typer;
 
     \expect(Resolver::resolveCacheManager()->store('array')->has('assistant:queue:heartbeat'))->toBeTrue();
 });
+
+\test('deployment cannot reuse a recent heartbeat from before worker restart', function (): void {
+    Config::inject()->assign('ai.assistant.enabled', true);
+    Config::inject()->assign('ai.providers.openrouter.key', 'diagnostic-secret');
+    Config::inject()->assign('ai.assistant.lock_store', 'array');
+    (new RecordAssistantQueueHeartbeatJob())->handle();
+
+    $this->artisan('stockflow:assistant:diagnose --wait-for-heartbeat=1')
+        ->expectsOutputToContain('[FAIL] Assistant queue heartbeat')
+        ->assertFailed();
+});

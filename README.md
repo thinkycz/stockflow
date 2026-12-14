@@ -69,3 +69,84 @@ accounts remain. After migrations, run the inventory backfill dry-run; it
 supports `--chunk=200` and resumable `--after=<session-id>` checkpoints.
 
 Application documentation is maintained in [docs/application_documentation.md](docs/application_documentation.md).
+
+## Existing production site
+
+Run `make production` from the deployed release root as the deploy user. This
+target assumes a single host with a working Laravel installation, PHP 8.3 CLI
+with pcntl and Redis, MySQL 8, Composer, npm, the standard public/index.php
+entry point, Supervisor and a once-per-minute scheduler. Provision fresh sites
+and bootstrap the main administrator separately.
+
+Before switching code, verify an off-host backup and restore, inspect all
+pending migrations and rehearse their duration. Pause external writers and
+let active requests and imports finish. Keep the hosting maintenance page
+enabled during checkout and through the final smoke test. The target does
+not fetch code, create backups, change secrets or edit host configuration.
+
+Use the default Redis queue and the dedicated assistant queue, which also
+processes bank PDFs. Set the following values in the production configuration
+when using the standard worker timeouts.
+
+```dotenv
+QUEUE_CONNECTION=redis
+REDIS_QUEUE=default
+REDIS_QUEUE_RETRY_AFTER=240
+WORKER_TIMEOUT=180
+ASSISTANT_WORKER_TIMEOUT=150
+AI_ASSISTANT_TIMEOUT_SECONDS=120
+```
+
+Check the actual Supervisor commands, including inherited environment and
+positional overrides. Use `provision/supervisor/default.sh redis` and
+`provision/supervisor/assistant.sh` from the application root, or equivalent
+`artisan queue:work` processes with explicit `--queue=...` and `--timeout=...`.
+The scripts and `provision/crontab/scheduler.sh` require `php8.3` on PATH.
+Enable automatic restart and allow sufficient stop time for the longest job.
+Configure cron to run the scheduler script every minute. Keep the assistant
+enabled and the existing OpenRouter credentials configured.
+
+```bash
+sudo supervisorctl status
+php artisan migrate:status
+make production
+```
+
+The deploy user needs access to Supervisor and the worker command lines.
+The defaults are `stockflow-worker:*` and `stockflow-assistant:*`. Substitute
+the actual groups or single process names if different. SUPERVISORCTL accepts
+a path to a site-specific executable wrapper for a custom socket or limited
+privilege escalation. Do not run npm and Composer as root.
+
+```bash
+make production GENERAL_WORKERS='example-worker:*' ASSISTANT_WORKERS='example-assistant:*'
+```
+
+The target serializes releases, returns HTTP 503, enters Laravel maintenance
+and stops both worker groups. It installs locked dependencies, builds Vite
+assets, checks the manifest, verifies queue access and timeouts, runs all
+pending migrations with an isolation lock and checks migration status and
+identity. It rebuilds Laravel caches and starts fresh Supervisor processes.
+Laravel resumes scheduling behind the HTTP maintenance response. The target
+waits up to 120 seconds for a new assistant heartbeat and checks both running
+worker groups again before removing that response. Scheduled jobs and queued
+writes can resume during this private verification phase.
+
+After success reload PHP-FPM according to the host's OPcache policy, check
+`/up`, `/login`, identity, failed jobs and representative stock totals before
+removing the hosting maintenance page. Refresh existing browser tabs. See the
+[release checklist](docs/verification/2026-12-14/README.md) for additional
+migration, queue and physical-device checks.
+
+If deployment fails after the HTTP gate is created, keep traffic closed.
+Inspect the failure, Supervisor status and logs. A missing heartbeat requires
+checking cron, Redis and the assistant worker. A worker in FATAL state needs
+its startup issue resolved before retrying. Check for partially applied MySQL
+DDL before retrying a failed migration. Do not blindly roll back the database.
+After fixing the issue rerun `make production`. The file
+`storage/framework/stockflow-deploying` deliberately survives failure, so
+`artisan up` alone cannot reopen traffic. If a hard kill leaves the directory
+`storage/framework/stockflow-deploy.lock`, verify no deployment is active
+before removing that empty directory with `rmdir`. For a code rollback keep
+the hosting gate active, restore compatible code, assets and worker settings,
+and verify readiness before clearing any remaining HTTP gate.

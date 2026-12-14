@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Jobs\ParseBankStatementJob;
 use App\Jobs\RunAssistantTurnJob;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Queue;
 use Thinkycz\LaravelCore\Support\Config;
 
 final class DiagnoseQueueCommand extends Command
@@ -14,7 +15,7 @@ final class DiagnoseQueueCommand extends Command
     /**
      * @var string
      */
-    protected $signature = 'stockflow:queue:diagnose {--worker-timeout=} {--assistant-timeout=}';
+    protected $signature = 'stockflow:queue:diagnose {--worker-timeout=} {--assistant-timeout=} {--production : Require production MySQL and reachable Redis queues}';
 
     /**
      * @var string
@@ -27,6 +28,22 @@ final class DiagnoseQueueCommand extends Command
     public function handle(): int
     {
         $config = Config::inject();
+        if ($this->option('production') === true) {
+            if ($config->assertString('app.env') !== 'production' ||
+                $config->assertString('database.default') !== 'mysql' ||
+                $config->assertString('queue.default') !== 'redis' ||
+                $config->assertString('queue.connections.redis.queue') !== 'default' ||
+                $config->assertString('queue.connections.redis.driver') !== 'redis' ||
+                $config->assertString('queue.connections.assistant.driver') !== 'redis'
+            ) {
+                $this->error('Production requires MySQL and Redis for the default and assistant queues.');
+
+                return self::FAILURE;
+            }
+            foreach (['redis', 'assistant'] as $connection) {
+                $this->line($connection . ' queue depth ' . Queue::connection($connection)->size());
+            }
+        }
         $provider = $config->assertInt('ai.assistant.timeout_seconds');
         $valid = $provider > 0 && $provider < RunAssistantTurnJob::TIMEOUT;
         if (!$valid) {

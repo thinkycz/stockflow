@@ -7,3 +7,5 @@ routes.php
 routes.scanned.php
 schedule-*
 services.json
+stockflow-deploying
+stockflow-deploy.lock/

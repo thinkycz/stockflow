@@ -47,6 +47,7 @@ stan: ./vendor/bin/phpstan
 frontend: ./node_modules
 	npm run type-check
 	npm run build
+	node tests/Unit/Deployment/bundle-budget.mjs
 
 .PHONY: test-unit
 test-unit: ./node_modules/.bin/vitest
@@ -150,3 +151,7 @@ serve: ./vendor ./.env
 
 ./node_modules ./package-lock.json ./node_modules/.bin/prettier ./node_modules/.bin/playwright:
 	npm install --include dev --install-links
+
+.PHONY: verify-restore
+verify-restore:
+	bash tests/Unit/Deployment/restore-mysql.sh

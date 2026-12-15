@@ -46,7 +46,7 @@ use Thinkycz\LaravelCore\Support\Typer;
  * @param Closure(): void $mutation
  * @param Closure(ConnectionInterface): void $transition
  */
-function assert_mysql_delayed_mutation_is_blocked(Closure $mutation, Closure $transition, string|null $transitionLockTable = null): void
+function assert_mysql_delayed_mutation_result(Closure $mutation, Closure $transition, string|null $transitionLockTable = null, string $expectedResult = 'blocked'): void
 {
     $directory = \sys_get_temp_dir() . '/stockflow-mysql-lock-' . \bin2hex(\random_bytes(8));
     if (!\mkdir($directory) && !\is_dir($directory)) {
@@ -120,7 +120,7 @@ function assert_mysql_delayed_mutation_is_blocked(Closure $mutation, Closure $tr
         \pcntl_waitpid($pid, $status);
 
         \expect(\pcntl_wexitstatus($status))->toBe(0)
-            ->and((string) \file_get_contents($result))->toBe('blocked');
+            ->and((string) \file_get_contents($result))->toBe($expectedResult);
     } finally {
         $connection = DB::connection();
         if ($connection->transactionLevel() > 0) {
@@ -148,7 +148,7 @@ function require_mysql_fork_support(): void
     }
 }
 
-\test('financial close serializes ahead of a delayed manual-row mutation', function (): void {
+\test('financial close serializes ahead of a delayed manual-row mutation', function (string $operation): void {
     \require_mysql_fork_support();
     [$admin] = \createIsolatedUserWithWarehouse();
     $store = Store::factory()->create(['user_id' => $admin->getKey()]);
@@ -162,8 +162,13 @@ function require_mysql_fork_support(): void
     ]);
     DB::connection()->commit();
 
-    \assert_mysql_delayed_mutation_is_blocked(
-        static function () use ($admin, $store): void {
+    \assert_mysql_delayed_mutation_result(
+        static function () use ($admin, $store, $operation): void {
+            if ($operation === 'copy') {
+                (new FinancialReportService())->copyPreviousManualRows($admin, $store, 2026, 8);
+
+                return;
+            }
             (new FinancialReportService())->createManualRow(
                 $admin,
                 $store,
@@ -183,7 +188,7 @@ function require_mysql_fork_support(): void
     );
 
     \expect(FinancialReportManualRow::query()->where('financial_report_id', $report->getKey())->count())->toBe(0);
-});
+})->with(['create', 'copy']);
 
 \test('bank confirmation serializes ahead of delayed edit and retry mutations', function (string $operation): void {
     \require_mysql_fork_support();
@@ -194,7 +199,7 @@ function require_mysql_fork_support(): void
     ]);
     DB::connection()->commit();
 
-    \assert_mysql_delayed_mutation_is_blocked(
+    \assert_mysql_delayed_mutation_result(
         static function () use ($statement, $operation, $admin): void {
             $service = new BankStatementService();
             if ($operation === 'edit') {
@@ -229,7 +234,7 @@ function require_mysql_fork_support(): void
     ]);
     DB::connection()->commit();
 
-    \assert_mysql_delayed_mutation_is_blocked(
+    \assert_mysql_delayed_mutation_result(
         static function () use ($admin, $store, $worker): void {
             (new PayrollReportService())->createAdjustment(
                 $admin,
@@ -265,7 +270,7 @@ function require_mysql_fork_support(): void
     ]);
     DB::connection()->commit();
 
-    \assert_mysql_delayed_mutation_is_blocked(
+    \assert_mysql_delayed_mutation_result(
         static function () use ($admin, $store, $worker, $item, $statement, $statementDay, $operation): void {
             if ($operation === 'shift') {
                 (new ShiftAssignmentService())->create(
@@ -361,7 +366,7 @@ function require_mysql_fork_support(): void
     $token = Resolver::resolvePasswordBroker('users')->createToken($user);
     DB::connection()->commit();
 
-    \assert_mysql_delayed_mutation_is_blocked(
+    \assert_mysql_delayed_mutation_result(
         static function () use ($user, $token): void {
             $result = (new PasswordResetService())->reset(
                 'users',
@@ -410,7 +415,7 @@ function require_mysql_fork_support(): void
     };
     DB::connection()->commit();
 
-    \assert_mysql_delayed_mutation_is_blocked(
+    \assert_mysql_delayed_mutation_result(
         static function () use ($admin, $store, $target, $operation): void {
             $service = new WorkforceManagementService();
             if ($operation === 'shift') {
@@ -443,16 +448,18 @@ function require_mysql_fork_support(): void
     $service->saveDraftRow($user, $draft, InventoryDraftRowInput::fromPayload(['item_id' => $item->getKey(), 'quantity' => 5, 'expected_revision' => 0]));
     DB::connection()->commit();
 
-    \assert_mysql_delayed_mutation_is_blocked(
+    \assert_mysql_delayed_mutation_result(
         static function () use ($service, $user, $draft, $first): void {
-            if ($first === 'close') {
+            if ($first === 'close-before-edit') {
+                $service->saveDraftRow($user, $draft, InventoryDraftRowInput::fromPayload(['item_id' => $draft->items()->firstOrFail()->getItemId(), 'quantity' => 7, 'expected_revision' => 1]));
+            } elseif ($first === 'close') {
                 $service->cancelDraft($user, $draft);
             } else {
                 $service->closeDraft($user, $draft);
             }
         },
         static function (ConnectionInterface $connection) use ($service, $user, $draft, $first): void {
-            if ($first === 'close') {
+            if ($first !== 'cancel') {
                 $service->closeDraft($user, $draft);
             } else {
                 $service->cancelDraft($user, $draft);
@@ -460,9 +467,23 @@ function require_mysql_fork_support(): void
         },
         'inventory_sessions',
     );
-    \expect($draft->fresh()?->getStatus())->toBe($first === 'close' ? 'closed' : 'cancelled')
-        ->and(DB::table('stock_movements')->where('inventory_session_id', $draft->getKey())->count())->toBe($first === 'close' ? 1 : 0);
-    if ($first === 'close') {
+    \expect($draft->fresh()?->getStatus())->toBe($first !== 'cancel' ? 'closed' : 'cancelled')
+        ->and(DB::table('stock_movements')->where('inventory_session_id', $draft->getKey())->count())->toBe($first !== 'cancel' ? 1 : 0);
+    if ($first !== 'cancel') {
         \expect((int) DB::table('store_items')->where('store_id', $store->getKey())->where('item_id', $item->getKey())->value('quantity'))->toBe(5);
     }
-})->with(['close', 'cancel']);
+})->with(['close', 'cancel', 'close-before-edit']);
+
+\test('simultaneous fractional movement retries post one line', function (): void {
+    \require_mysql_fork_support();
+    [$admin, $store] = \createIsolatedUserWithWarehouse();
+    $item = Item::factory()->create(['user_id' => $admin->getKey()]);
+    $payload = ['mode' => 'incoming', 'request_key' => \bin2hex(\random_bytes(16)), 'store_id' => $store->getKey(), 'items' => [['item_id' => $item->getKey(), 'quantity' => '0.125']]];
+    DB::connection()->commit();
+    $post = static function () use ($admin, $payload): void {
+        \app(StockMovementService::class)->createMovement($payload, $admin);
+    };
+    \assert_mysql_delayed_mutation_result($post, $post, 'stores', 'mutated');
+    \expect(DB::table('stock_movements')->where('store_id', $store->getKey())->count())->toBe(1)
+        ->and($item->getWarehouseQuantity())->toBe(0.125);
+});

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BankReconciliationSummary from '@/features/statements/BankReconciliationSummary.vue';
 import ReceiptIndicator from '@/features/statements/ReceiptIndicator.vue';
 import { Link } from '@inertiajs/vue3';
 import { Clock3, Save, UserRound } from '@lucide/vue';
@@ -95,81 +96,10 @@ const {
                 </template>
             </PageHeader>
 
-            <Card v-if="props.bank_reconciliation" padded>
-                <div
-                    class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-                >
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h2
-                                class="font-heading text-base font-bold text-on-surface"
-                            >
-                                {{ t('statements.bank_control.title') }}
-                            </h2>
-                            <Badge
-                                :variant="
-                                    props.bank_reconciliation.status ===
-                                        'confirmed' && !hasPendingReceipts
-                                        ? 'success'
-                                        : props.bank_reconciliation.status ===
-                                            'failed'
-                                          ? 'danger'
-                                          : props.bank_reconciliation.status ===
-                                              'review'
-                                            ? 'warning'
-                                            : 'neutral'
-                                "
-                            >
-                                {{
-                                    t(
-                                        `bank_statements.status.${props.bank_reconciliation.status}`,
-                                    )
-                                }}
-                            </Badge>
-                        </div>
-                        <p class="mt-1 text-xs text-on-surface-variant">
-                            <template
-                                v-if="
-                                    props.bank_reconciliation.status ===
-                                        'confirmed' && !hasPendingReceipts
-                                "
-                            >
-                                {{
-                                    t('statements.bank_control.summary', {
-                                        within_estimate: 0,
-                                        outside_estimate: 0,
-                                        ...props.bank_reconciliation.counts,
-                                        paired: props.bank_reconciliation
-                                            .paired_count,
-                                    })
-                                }}
-                            </template>
-                            <span v-if="hasPendingReceipts" class="block">{{
-                                t('statements.receipts.pending_description')
-                            }}</span>
-                            <span class="block">{{
-                                t('statements.bank_control.description')
-                            }}</span>
-                        </p>
-                    </div>
-                    <Link
-                        :href="
-                            props.bank_reconciliation.statement_id
-                                ? route('bank-statements.show', {
-                                      bankStatement:
-                                          props.bank_reconciliation
-                                              .statement_id,
-                                  })
-                                : route('bank-statements.index')
-                        "
-                    >
-                        <Button variant="secondary" size="compact">
-                            {{ t('statements.bank_control.action') }} →
-                        </Button>
-                    </Link>
-                </div>
-            </Card>
-
+            <BankReconciliationSummary
+                :reconciliation="props.bank_reconciliation"
+                :has-pending-receipts="hasPendingReceipts"
+            />
             <Card v-if="showTodayPanel && props.today_day" padded>
                 <form class="space-y-5" @submit.prevent="saveToday">
                     <div

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import QuickAddPanel from '@/features/shifts/components/QuickAddPanel.vue';
 import ShiftPresetDialog from '@/features/shifts/components/ShiftPresetDialog.vue';
 import ShiftSharingDialog from '@/features/shifts/components/ShiftSharingDialog.vue';
 import ShiftDayEditor from '@/features/shifts/components/ShiftDayEditor.vue';
@@ -13,24 +14,22 @@ import {
     CalendarDays,
     ChevronLeft,
     ChevronRight,
-    Check,
     ClipboardList,
     Gauge,
     Link2,
     LockKeyhole,
     LockOpen,
     Settings2,
-    Zap,
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
 import Button from '@/components/ui/Button.vue';
-import Card from '@/components/ui/Card.vue';
+
 import EmptyState from '@/components/ui/EmptyState.vue';
-import Label from '@/components/ui/Label.vue';
+
 import PageHeader from '@/components/ui/PageHeader.vue';
-import Select from '@/components/ui/Select.vue';
+
 import StoreContextIndicator from '@/components/ui/StoreContextIndicator.vue';
 import ShiftMonthCalendar from '@/features/shifts/components/ShiftMonthCalendar.vue';
 import ShiftMonthlySummaryTable from '@/features/shifts/components/ShiftMonthlySummaryTable.vue';
@@ -292,79 +291,17 @@ const bulkDelete = useShiftBulkDelete(
                 </template>
             </PageHeader>
 
-            <Card v-if="store && is_admin" padded>
-                <div
-                    class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
-                >
-                    <div class="grid flex-1 gap-4 sm:grid-cols-2">
-                        <div class="space-y-2">
-                            <Label for="quick_worker">{{
-                                t('shifts.quick_add.employee')
-                            }}</Label>
-                            <Select
-                                id="quick_worker"
-                                v-model="selectedWorkerId"
-                                :disabled="quickAddActive"
-                                :options="workerOptions"
-                                :placeholder="t('shifts.select_worker')"
-                            />
-                        </div>
-                        <div class="space-y-2">
-                            <Label for="quick_preset">{{
-                                t('shifts.quick_add.preset')
-                            }}</Label>
-                            <Select
-                                id="quick_preset"
-                                v-model="selectedPresetId"
-                                :disabled="quickAddActive"
-                                :options="presetOptions"
-                                :placeholder="
-                                    shift_presets?.length
-                                        ? t('shifts.quick_add.select_preset')
-                                        : t('shifts.quick_add.no_presets')
-                                "
-                            />
-                        </div>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <p
-                            v-if="quickAddActive"
-                            class="text-xs font-semibold text-primary"
-                        >
-                            {{ t('shifts.quick_add.active_help') }}
-                        </p>
-                        <Button
-                            v-if="!quickAddActive"
-                            type="button"
-                            :disabled="
-                                selectedWorkerId === '' ||
-                                selectedPresetId === ''
-                            "
-                            @click="startQuickAdd"
-                        >
-                            <Zap :size="14" />
-                            {{ t('shifts.quick_add.start') }}
-                        </Button>
-                        <Button
-                            v-else
-                            variant="secondary"
-                            type="button"
-                            @click="stopQuickAdd"
-                        >
-                            <Check :size="14" />
-                            {{ t('shifts.quick_add.done') }}
-                        </Button>
-                        <Button
-                            v-if="(shift_presets?.length ?? 0) === 0"
-                            variant="ghost"
-                            type="button"
-                            @click="openPresetModal"
-                        >
-                            {{ t('shifts.quick_add.configure_first') }}
-                        </Button>
-                    </div>
-                </div>
-            </Card>
+            <QuickAddPanel
+                v-if="store && is_admin"
+                v-model:worker="selectedWorkerId"
+                v-model:preset="selectedPresetId"
+                :quick-add-active="quickAddActive"
+                :worker-options="workerOptions"
+                :preset-options="presetOptions"
+                @start="startQuickAdd"
+                @stop="stopQuickAdd"
+                @configure="openPresetModal"
+            />
 
             <section class="space-y-4">
                 <div

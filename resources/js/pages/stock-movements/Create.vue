@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MovementTotals from '@/features/stock-movements/MovementTotals.vue';
 import { nextTick } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { Plus, Trash2 } from '@lucide/vue';
@@ -7,8 +8,7 @@ import Alert from '@/components/ui/Alert.vue';
 import BackLink from '@/components/ui/BackLink.vue';
 import Button from '@/components/ui/Button.vue';
 import Card from '@/components/ui/Card.vue';
-import CardHeader from '@/components/ui/CardHeader.vue';
-import CardTitle from '@/components/ui/CardTitle.vue';
+
 import Combobox from '@/components/ui/Combobox.vue';
 import DataTable from '@/components/ui/DataTable.vue';
 import Input from '@/components/ui/Input.vue';
@@ -359,48 +359,11 @@ async function shortcut(event: KeyboardEvent) {
                     <p class="hidden text-xs text-on-surface-variant md:block">
                         {{ t('workflow.keys') }}
                     </p>
-                    <CardHeader class="mb-3">
-                        <div
-                            class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
-                        >
-                            <CardTitle>
-                                {{ t('stock_movements.form.items') }}
-                            </CardTitle>
-                            <div
-                                class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-on-surface-variant"
-                            >
-                                <span>
-                                    <span
-                                        class="font-semibold text-on-surface"
-                                        >{{ rows.length }}</span
-                                    >
-                                    {{ t('stock_movements.summary.rows') }}
-                                </span>
-                                <span
-                                    v-if="props.is_admin"
-                                    class="text-outline-glass"
-                                    >·</span
-                                >
-                                <span v-if="props.is_admin">
-                                    <span
-                                        class="font-semibold text-on-surface"
-                                        >{{
-                                            formatStockQuantity(totals.quantity)
-                                        }}</span
-                                    >
-                                    {{ t('stock_movements.summary.quantity') }}
-                                </span>
-                                <span class="text-outline-glass">·</span>
-                                <span>
-                                    <span
-                                        class="font-semibold text-on-surface"
-                                        >{{ formatMoney(totals.value) }}</span
-                                    >
-                                    {{ t('stock_movements.summary.value') }}
-                                </span>
-                            </div>
-                        </div>
-                    </CardHeader>
+                    <MovementTotals
+                        :is-admin="props.is_admin"
+                        :count="rows.length"
+                        :totals="totals"
+                    />
 
                     <DataTable density="compact">
                         <thead>

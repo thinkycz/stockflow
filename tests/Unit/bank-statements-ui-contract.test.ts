@@ -56,7 +56,14 @@ describe('bank statement ui contract', () => {
 
     test('monthly statements page exposes the compact bank control panel', () => {
         expect(statementsPage).toContain('props.bank_reconciliation');
-        expect(statementsPage).toContain('statements.bank_control.summary');
-        expect(statementsPage).toContain("route('bank-statements.show'");
+        const summary = workflowSource(
+            resolve(
+                process.cwd(),
+                'resources/js/features/statements/BankReconciliationSummary.vue',
+            ),
+        );
+        expect(statementsPage).toContain('<BankReconciliationSummary');
+        expect(summary).toContain('statements.bank_control.summary');
+        expect(summary).toContain("route('bank-statements.show'");
     });
 });

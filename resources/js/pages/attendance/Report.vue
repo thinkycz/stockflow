@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AttendanceTotals from '@/features/attendance/AttendanceTotals.vue';
 import { Link } from '@inertiajs/vue3';
 import { Coffee, Plus, Printer } from '@lucide/vue';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -158,40 +159,10 @@ const {
                             {{ t('attendance.correction.create') }}
                         </Button>
                     </div>
-                    <div
-                        class="mt-5 grid gap-3 border-t border-outline-glass pt-5 sm:grid-cols-3"
-                    >
-                        <div class="rounded-xl bg-surface-container-low p-4">
-                            <p
-                                class="text-xs font-semibold text-on-surface-variant"
-                            >
-                                {{ t('attendance.report.total_actual') }}
-                            </p>
-                            <p class="mt-1 text-xl font-bold">
-                                {{ duration(reportTotals.actual) }}
-                            </p>
-                        </div>
-                        <div class="rounded-xl bg-surface-container-low p-4">
-                            <p
-                                class="text-xs font-semibold text-on-surface-variant"
-                            >
-                                {{ t('attendance.report.total_planned') }}
-                            </p>
-                            <p class="mt-1 text-xl font-bold">
-                                {{ duration(reportTotals.planned) }}
-                            </p>
-                        </div>
-                        <div class="rounded-xl bg-surface-container-low p-4">
-                            <p
-                                class="text-xs font-semibold text-on-surface-variant"
-                            >
-                                {{ t('attendance.report.total_wage') }}
-                            </p>
-                            <p class="mt-1 text-xl font-bold">
-                                {{ formatMoney(reportTotals.wage) }}
-                            </p>
-                        </div>
-                    </div>
+                    <AttendanceTotals
+                        :report-totals="reportTotals"
+                        :duration="duration"
+                    />
                 </Card>
 
                 <DataTable

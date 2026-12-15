@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CancelCountDialog from '@/features/inventory/CancelCountDialog.vue';
 import { useInventoryAutosave } from '@/features/inventory/useInventoryAutosave';
 import { Link, router } from '@inertiajs/vue3';
 import { CalendarDays, Minus, Plus, Save, XCircle } from '@lucide/vue';
@@ -11,7 +12,7 @@ import DataTable from '@/components/ui/DataTable.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import Input from '@/components/ui/Input.vue';
 import Label from '@/components/ui/Label.vue';
-import Modal from '@/components/ui/Modal.vue';
+
 import PageHeader from '@/components/ui/PageHeader.vue';
 import Select from '@/components/ui/Select.vue';
 import StoreContextIndicator from '@/components/ui/StoreContextIndicator.vue';
@@ -664,35 +665,12 @@ async function cancelDraft(): Promise<void> {
                 </div>
             </section>
 
-            <Modal
-                :open="cancelModalOpen"
-                :title="t('inventory_counts.cancel_modal.title')"
+            <CancelCountDialog
+                :cancel-modal-open="cancelModalOpen"
+                :cancelling="cancelling"
                 @close="closeCancelModal"
-            >
-                <p class="text-sm leading-6 text-on-surface-variant">
-                    {{ t('inventory_counts.cancel_modal.description') }}
-                </p>
-
-                <template #footer>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        :disabled="cancelling"
-                        @click="closeCancelModal"
-                    >
-                        {{ t('common.cancel') }}
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="danger"
-                        :disabled="cancelling"
-                        @click="cancelDraft"
-                    >
-                        <XCircle :size="14" />
-                        {{ t('inventory_counts.cancel_modal.confirm') }}
-                    </Button>
-                </template>
-            </Modal>
+                @cancel="cancelDraft"
+            />
         </div>
     </AppLayout>
 </template>

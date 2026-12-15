@@ -67,6 +67,12 @@ class AttendanceReportService
         $periodEnd = $end->utc();
         $sessions = self::sessionsQuery($owner, $store, $month, $workerId)->get();
 
+        $breaks = AttendanceBreak::query()
+            ->whereIn('attendance_session_id', $sessions->modelKeys())
+            ->orderBy('started_at')
+            ->get()
+            ->groupBy(static fn(AttendanceBreak $break): int => $break->getAttendanceSessionId());
+
         $workerQuery = Worker::query();
         Worker::scopeForUser($workerQuery, $owner);
         Worker::querySelect($workerQuery);
@@ -84,7 +90,7 @@ class AttendanceReportService
             $endedAt = $session->getEndedAt();
             $effectiveStart = $session->getStartedAt()->greaterThan($periodStart) ? $session->getStartedAt() : $periodStart;
             $effectiveEnd = $endedAt !== null && $endedAt->lessThan($periodEnd) ? $endedAt : $periodEnd;
-            foreach ($session->attendanceBreaks()->orderBy('started_at')->get() as $attendanceBreak) {
+            foreach ($breaks->get($session->getKey(), new Collection()) as $attendanceBreak) {
                 $breakEnd = $attendanceBreak->getEndedAt();
                 $breakStartInPeriod = $attendanceBreak->getStartedAt()->greaterThan($effectiveStart) ? $attendanceBreak->getStartedAt() : $effectiveStart;
                 $breakEndInPeriod = $breakEnd !== null && $breakEnd->lessThan($effectiveEnd) ? $breakEnd : $effectiveEnd;
@@ -186,7 +192,7 @@ class AttendanceReportService
      *
      * @return list<AttendanceDeviationRow>
      */
-    private function deviations(User $owner, Store $store, Collection $sessions): array
+    public function deviations(User $owner, Store $store, Collection $sessions): array
     {
         $eligible = $sessions->filter(
             static fn(AttendanceSession $session): bool => $session->getShiftId() !== null && $session->getVoidedAt() === null,

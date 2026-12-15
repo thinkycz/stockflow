@@ -64,6 +64,7 @@ use App\Http\Controllers\Web\Payroll\PayrollWageOverrideController;
 use App\Http\Controllers\Web\Payroll\PayrollWorkerController;
 use App\Http\Controllers\Web\Recipe\RecipeIndexController;
 use App\Http\Controllers\Web\Recipe\RecipeShowController;
+use App\Http\Controllers\Web\Report\ManagementReportController;
 use App\Http\Controllers\Web\Report\ReportController;
 use App\Http\Controllers\Web\Report\StatisticsController;
 use App\Http\Controllers\Web\Settings\SettingsController;
@@ -316,6 +317,9 @@ Resolver::resolveRouteRegistrar()
 
         // Reports
         $router->get('reports', ReportController::class)->name('reports.index');
+        $router->get('reports/stores', ManagementReportController::class)->name('reports.stores');
+        $router->get('reports/variance', ManagementReportController::class)->name('reports.variance');
+        $router->get('reports/exceptions', ManagementReportController::class)->name('reports.exceptions');
         $router->get('reports/statistics', StatisticsController::class)->name('reports.statistics');
 
         // Users

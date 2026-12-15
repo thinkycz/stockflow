@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ReportLinks from '@/features/reports/ReportLinks.vue';
 import FilterPreferences from '@/components/ui/FilterPreferences.vue';
 import MarketplaceFeeBreakdown from '@/components/MarketplaceFeeBreakdown.vue';
 
@@ -46,6 +47,7 @@ const {
 <template>
     <AppLayout :title="t('reports.title')">
         <div class="flex flex-col gap-6">
+            <ReportLinks current="index" />
             <PageHeader
                 :title="t('reports.title')"
                 :subtitle="t('reports.unified_subtitle')"

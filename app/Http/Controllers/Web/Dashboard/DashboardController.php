@@ -7,6 +7,8 @@ namespace App\Http\Controllers\Web\Dashboard;
 use App\Domain\Checklists\ChecklistService;
 use App\Domain\Inventory\InventoryReadService;
 use App\Domain\Noticeboard\NoticeboardConfirmationService;
+use App\Domain\Reports\InventoryVarianceReadService;
+use App\Domain\Reports\OperationalExceptionReadService;
 use App\Domain\Workforce\AttendanceService;
 use App\Enums\BankStatementStatusEnum;
 use App\Enums\LimitedUserSectionEnum;
@@ -193,6 +195,25 @@ class DashboardController
                 'id' => $activeStore->getKey(),
                 'name' => $activeStore->getName(),
             ],
+            'company_attention' => Inertia::defer(static function () use ($user): array {
+                $stores = Store::query();
+                Store::scopeForUser($stores, $user);
+                Store::scopeActive($stores);
+                $active = $stores->get();
+                $issues = Resolver::resolve(OperationalExceptionReadService::class)->rows($user, $active->all());
+                $trend = Resolver::resolve(InventoryVarianceReadService::class)->trend(
+                    $user,
+                    $active->map(static fn(Store $store): int => $store->getKey())->all(),
+                    Carbon::now()->startOfMonth(),
+                    2,
+                );
+
+                return [
+                    'total' => \count($issues),
+                    'recurring' => \count(\array_filter($issues, static fn(array $row): bool => $row['category'] === 'recurring')),
+                    'loss_increase' => $trend[0]['unvalued'] || $trend[1]['unvalued'] ? null : \round($trend[1]['value'] - $trend[0]['value'], 2),
+                ];
+            }),
             'attention' => $attention,
             'metrics' => [
                 'inventory_value' => $inventoryValue,

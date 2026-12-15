@@ -103,7 +103,7 @@ const barGeometry = computed(
         value: number;
     }> => {
         const padding = {
-            top: 10,
+            top: 16,
             right: 12,
             bottom: 28,
             left: axisLeft.value,
@@ -213,7 +213,7 @@ const chartWidth = 720;
                 v-for="tick in [
                     { y: props.height - 28, label: formatValue(0) },
                     {
-                        y: (props.height - 28) * 0.5,
+                        y: (props.height - 28 + 16) * 0.5,
                         label: formatValue(max / 2),
                     },
                     {
@@ -234,7 +234,7 @@ const chartWidth = 720;
                 v-for="tick in [
                     { y: props.height - 28, label: formatValue(0) },
                     {
-                        y: (props.height - 28) * 0.5,
+                        y: (props.height - 28 + 16) * 0.5,
                         label: formatValue(max / 2),
                     },
                     {
@@ -269,18 +269,14 @@ const chartWidth = 720;
                 </text>
             </g>
             <text
-                v-for="(point, index) in props.data"
-                :key="`bar-label-${index}`"
-                :x="
-                    44 +
-                    index * ((chartWidth - 56) / props.data.length) +
-                    (chartWidth - 56) / props.data.length / 2
-                "
+                v-for="bar in barGeometry"
+                :key="`bar-label-${bar.label}`"
+                :x="bar.x + bar.width / 2"
                 :y="props.height - 8"
                 class="fill-current text-[9px] opacity-60"
                 text-anchor="middle"
             >
-                {{ point.label }}
+                {{ bar.label }}
             </text>
         </svg>
         <svg

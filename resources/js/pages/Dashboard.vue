@@ -112,6 +112,11 @@ const props = defineProps<{
     recent_movements: RecentMovement[];
     operations: Operations | null;
     is_admin: boolean;
+    company_attention?: {
+        total: number;
+        recurring: number;
+        loss_increase: number | null;
+    };
     noticeboard: NoticeboardPayload;
     checklists: ChecklistDashboardPayload | null;
 }>();
@@ -209,6 +214,32 @@ const tasks = computed(() => {
 <template>
     <AppLayout :title="t('dashboard.title')">
         <div class="flex flex-col gap-6">
+            <Link
+                v-if="is_admin && company_attention"
+                :href="route('reports.exceptions')"
+                class="flex flex-wrap items-center gap-2 text-sm font-medium text-primary hover:underline"
+                >{{ t('management.exceptions') }} ·
+                {{ company_attention.total }}
+                <span v-if="company_attention.recurring">
+                    · {{ t('management.recurring') }}
+                    {{ company_attention.recurring }}</span
+                ><ArrowRight :size="16"
+            /></Link>
+            <Link
+                v-if="
+                    is_admin &&
+                    company_attention?.loss_increase &&
+                    company_attention.loss_increase > 0
+                "
+                :href="route('reports.variance')"
+                class="text-sm font-semibold text-red-700 hover:underline"
+                >{{
+                    t('management.growth', {
+                        amount: formatMoney(company_attention.loss_increase),
+                    })
+                }}
+                ↗</Link
+            >
             <section
                 v-if="tasks.length"
                 class="rounded-xl border border-primary/20 bg-primary/5 p-4"

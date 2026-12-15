@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 \test('domain dependencies follow the approved acyclic module graph', function (): void {
     $allowed = [
+        'Reports' => ['Inventory', 'Statements', 'Workforce', 'Finance'],
         'Identity' => [], 'Stores' => ['Inventory', 'Checklists'], 'Catalog' => [],
         'Inventory' => [], 'Statements' => ['Workforce'], 'Workforce' => ['Noticeboard'],
         'Payroll' => ['Workforce'], 'Finance' => ['Payroll', 'Workforce'],

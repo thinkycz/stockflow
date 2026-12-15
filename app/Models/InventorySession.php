@@ -128,6 +128,14 @@ class InventorySession extends BaseModel
     }
 
     /**
+     * Owning store id.
+     */
+    public function getStoreId(): int
+    {
+        return Typer::assertInt($this->getAttribute('store_id'));
+    }
+
+    /**
      * Owning user id.
      */
     public function getUserId(): int

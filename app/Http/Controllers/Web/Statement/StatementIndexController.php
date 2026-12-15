@@ -21,13 +21,6 @@ use Thinkycz\LaravelCore\Support\Typer;
 class StatementIndexController
 {
     /**
-     * Page size hint required by the web index controller architecture test.
-     * Statements render every day in a single month, so the list is always
-     * bounded by the calendar and pagination is not exposed.
-     */
-    public const int TAKE = 31;
-
-    /**
      * Render the statements editor for the active store and month.
      */
     public function __invoke(

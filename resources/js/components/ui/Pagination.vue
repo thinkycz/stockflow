@@ -18,7 +18,7 @@ const props = defineProps<{
     total: number;
     perPage: number;
     baseUrl: string;
-    queryParams?: Record<string, string | number | undefined>;
+    queryParams?: Record<string, string | number | null | undefined>;
 }>();
 
 const linkClass =

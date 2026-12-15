@@ -170,3 +170,14 @@ use Illuminate\Support\Carbon;
 \test('unknown public shift calendar token returns not found', function (): void {
     $this->get('/public/shifts/unknown-token', $this->inertiaHeaders())->assertNotFound();
 });
+
+\test('the public calendar includes the entire month beyond a thousand shifts', function (): void {
+    [$user, $store] = \createIsolatedUserWithWarehouse();
+    $scope = ['user_id' => $user->getKey(), 'store_id' => $store->getKey()];
+    ShiftShareLink::factory()->create($scope + ['token' => 'busy-month']);
+    $worker = Worker::factory()->create(['user_id' => $user->getKey()]);
+    $row = $scope + ['worker_id' => $worker->getKey(), 'date' => '2026-07-01', 'start_time' => '08:00', 'end_time' => '09:00', 'hourly_rate' => 100];
+    Shift::query()->insert(\array_fill(0, 1000, $row));
+    Shift::query()->insert(['date' => '2026-07-31'] + $row);
+    $this->get('/public/shifts/busy-month?month=7&year=2026', $this->inertiaHeaders())->assertOk()->assertJsonCount(1001, 'props.shifts')->assertJsonPath('props.shifts.1000.date', '2026-07-31')->assertJsonPath('props.monthly_summary.0.hours', 1001);
+});

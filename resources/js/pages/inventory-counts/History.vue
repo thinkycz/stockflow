@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import HistoryPagination, {
+    type HistoryPage,
+} from '@/components/ui/HistoryPagination.vue';
+
 import { Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -29,6 +33,7 @@ type Session = {
 };
 
 const props = defineProps<{
+    pagination: HistoryPage;
     store: { id: number; name: string } | null;
     items: Array<{ id: number; title: string }>;
     rows: Session[];
@@ -58,6 +63,7 @@ function selectItem(value: string | number | null | undefined): void {
     router.get(
         route('inventory-counts.history'),
         {
+            store_id: props.filters.store_id,
             item_id: itemId,
             from: fromInput.value,
             to: toInput.value,
@@ -70,6 +76,7 @@ function applyRange(): void {
     router.get(
         route('inventory-counts.history'),
         {
+            store_id: props.filters.store_id,
             item_id: props.filters.item_id,
             from: fromInput.value,
             to: toInput.value,
@@ -86,7 +93,7 @@ watch([fromInput, toInput], () => {
 });
 
 const totals = computed(() => ({
-    count: props.rows.length,
+    count: props.pagination.total,
 }));
 </script>
 
@@ -174,6 +181,13 @@ const totals = computed(() => ({
                     </span>
                 </div>
 
+                <p
+                    v-if="Object.keys($page.props.errors).length"
+                    role="alert"
+                    class="text-sm text-red-700"
+                >
+                    {{ t('management.invalid') }}
+                </p>
                 <EmptyState
                     v-if="props.rows.length === 0"
                     :title="t('inventory_counts.history.empty.title')"
@@ -249,6 +263,11 @@ const totals = computed(() => ({
                         </tr>
                     </tbody>
                 </DataTable>
+                <HistoryPagination
+                    :page="pagination"
+                    :base-url="route('inventory-counts.history')"
+                    :filters="filters"
+                />
             </section>
         </div>
     </AppLayout>

@@ -12,6 +12,7 @@ use App\Models\Item;
 use App\Models\Store;
 use App\Models\StoreItem;
 use App\Models\User;
+use App\Support\HistoryPagination;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -340,6 +341,14 @@ class InventoryReadService
      */
     public function historyForUser(User $user, Store $store, Item|null $item, Carbon $from, Carbon $to, int $limit): array
     {
+        return $this->historyPage($user, $store, $item, $from, $to, $limit, 1)['rows'];
+    }
+
+    /**
+     * @return array{rows:array<int,array<string,mixed>>,pagination:array<string,int>}
+     */
+    public function historyPage(User $user, Store $store, Item|null $item, Carbon $from, Carbon $to, int $limit, int|null $pageNumber = null): array
+    {
         $query = InventorySession::query();
         InventorySession::scopeForUser($query, $user);
         InventorySession::scopeForStore($query, $store->getKey());
@@ -352,12 +361,12 @@ class InventoryReadService
             });
         }
 
-        $sessions = $query
+        $page = $query
             ->withCount('items')
             ->orderByDesc('counted_at')
             ->orderByDesc('id')
-            ->take($limit)
-            ->get();
+            ->paginate($limit, page: $pageNumber);
+        $sessions = $page->getCollection();
 
         $creatorIds = $sessions->pluck('created_by')->filter()->unique()->values()->all();
 
@@ -366,7 +375,7 @@ class InventoryReadService
             ->get()
             ->keyBy(static fn(User $u): int => $u->getKey());
 
-        return $sessions->map(static function (InventorySession $session) use ($creators): array {
+        $rows = $sessions->map(static function (InventorySession $session) use ($creators): array {
             $createdBy = $session->getCreatedBy();
             $creator = $createdBy !== null ? $creators->get($createdBy) : null;
 
@@ -382,6 +391,8 @@ class InventoryReadService
                 'item_count' => $itemCount,
             ];
         })->all();
+
+        return ['rows' => $rows, 'pagination' => HistoryPagination::metadata($page)];
     }
 
     /**

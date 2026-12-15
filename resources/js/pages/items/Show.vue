@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import Select from '@/components/ui/Select.vue';
+import FilterField from '@/components/ui/FilterField.vue';
+import HistoryPagination, {
+    type HistoryPage,
+} from '@/components/ui/HistoryPagination.vue';
+
+import { useForm } from '@inertiajs/vue3';
+import Input from '@/components/ui/Input.vue';
 import { Link } from '@inertiajs/vue3';
 import {
     Pencil,
@@ -59,6 +67,7 @@ type StoreQuantityRow = {
 };
 
 const props = defineProps<{
+    pagination: HistoryPage;
     item: {
         id: number;
         title: string;
@@ -71,6 +80,7 @@ const props = defineProps<{
     };
     store_quantities: StoreQuantityRow[];
     movements: MovementRow[];
+    filters: { from: string | null; to: string | null; type: string | null };
     active_store: {
         id: number;
         name: string;
@@ -80,6 +90,11 @@ const props = defineProps<{
 const { t } = useI18n();
 
 useBoundLocale();
+const form = useForm({
+    from: props.filters.from ?? '',
+    to: props.filters.to ?? '',
+    type: props.filters.type ?? '',
+});
 </script>
 
 <template>
@@ -242,6 +257,60 @@ useBoundLocale();
                         {{ t('items.movement_history_subtitle') }}
                     </CardDescription>
                 </CardHeader>
+                <form
+                    class="flex flex-wrap items-end gap-3"
+                    @submit.prevent="
+                        form.get(route('items.show', item.id), {
+                            preserveScroll: true,
+                            preserveState: false,
+                        })
+                    "
+                >
+                    <FilterField
+                        v-for="field in ['from', 'to'] as const"
+                        :key="field"
+                        :for="'history-' + field"
+                        :label="t('inventory_counts.history.filter.' + field)"
+                        ><Input
+                            :id="'history-' + field"
+                            v-model="form[field]"
+                            type="date"
+                    /></FilterField>
+                    <FilterField
+                        for="history-type"
+                        :label="t('stock_movements.columns.type')"
+                        ><Select
+                            id="history-type"
+                            v-model="form.type"
+                            :options="[
+                                {
+                                    value: '',
+                                    label: t(
+                                        'stock_movements.filter.all_types',
+                                    ),
+                                },
+                                ...[
+                                    'incoming',
+                                    'transfer',
+                                    'consumption',
+                                    'adjustment',
+                                    'inventory_reconciliation',
+                                    'reversal',
+                                ].map((value) => ({
+                                    value,
+                                    label: t('stock_movements.types.' + value),
+                                })),
+                            ]"
+                    /></FilterField>
+                    <Button type="submit">{{ t('common.apply') }}</Button>
+                </form>
+                <p
+                    v-if="Object.keys($page.props.errors).length"
+                    role="alert"
+                    class="text-sm text-red-700"
+                >
+                    {{ t('management.invalid') }}
+                </p>
                 <EmptyState
                     v-if="movements.length === 0"
                     :title="t('items.movements_empty.title')"
@@ -300,6 +369,11 @@ useBoundLocale();
                         </tr>
                     </tbody>
                 </DataTable>
+                <HistoryPagination
+                    :page="pagination"
+                    :base-url="route('items.show', item.id)"
+                    :filters="filters"
+                />
             </section>
         </div>
     </AppLayout>

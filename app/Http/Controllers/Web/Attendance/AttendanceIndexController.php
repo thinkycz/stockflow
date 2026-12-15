@@ -16,8 +16,6 @@ use Inertia\Response;
 
 class AttendanceIndexController
 {
-    public const int TAKE = 1000;
-
     /**
      * Render attendance controls and the current store state.
      */

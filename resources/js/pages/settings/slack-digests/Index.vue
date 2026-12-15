@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import HistoryPagination, {
+    type HistoryPage,
+} from '@/components/ui/HistoryPagination.vue';
 import { Link } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import AppLayout from '@/layouts/AppLayout.vue';
@@ -18,7 +21,7 @@ import type {
     OperationalDigestSummary,
 } from '@/features/operational-activity/types';
 
-defineProps<{ digests: OperationalDigestSummary[] }>();
+defineProps<{ pagination: HistoryPage; digests: OperationalDigestSummary[] }>();
 
 const { t } = useI18n();
 const route = useRoute();
@@ -137,6 +140,11 @@ function statusVariant(
                     </Card>
                 </Link>
             </div>
+            <HistoryPagination
+                :page="pagination"
+                :base-url="route('settings.slack-digests.index')"
+                :filters="{}"
+            />
         </div>
     </AppLayout>
 </template>

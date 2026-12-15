@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import HistoryPagination, {
+    type HistoryPage,
+} from '@/components/ui/HistoryPagination.vue';
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -22,6 +25,7 @@ type VersionRow = {
 };
 
 const props = defineProps<{
+    pagination: HistoryPage;
     statement: {
         id: number;
         store_id: number;
@@ -45,7 +49,7 @@ const route = useRoute();
 useBoundLocale();
 
 const totals = computed(() => ({
-    count: props.rows.length,
+    count: props.pagination.total,
 }));
 </script>
 
@@ -156,6 +160,11 @@ const totals = computed(() => ({
                     </tbody>
                 </DataTable>
             </section>
+            <HistoryPagination
+                :page="pagination"
+                :base-url="route('statements.history', statement.id)"
+                :filters="{}"
+            />
         </div>
     </AppLayout>
 </template>

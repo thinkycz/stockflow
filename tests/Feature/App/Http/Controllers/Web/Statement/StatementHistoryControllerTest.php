@@ -76,7 +76,7 @@ use Illuminate\Support\Carbon;
     $statement = Statement::factory()->forStore($store)->forMonth(2026, 6)->byUser($admin)->create();
 
     $limited = UserFactory::new()->limited($store)->createOne();
-    $limited->update(['assigned_store_id' => null]);
+    $limited->setAttribute('assigned_store_id', null);
 
     $this->actingAs($limited)
         ->get(\route('statements.history', ['statement' => $statement->getKey()]))
@@ -109,4 +109,11 @@ use Illuminate\Support\Carbon;
         ->where('rows.0.id', $third->getKey())
         ->where('rows.1.id', $second->getKey())
         ->where('rows.2.id', $first->getKey()));
+});
+
+\test('statement snapshots with equal timestamps remain reachable across pages', function (): void {
+    [$user,$store] = \createIsolatedUserWithWarehouse();
+    $statement = Statement::factory()->forStore($store)->forMonth(2026, 6)->create();
+    $versions = StatementVersion::factory()->forStatement($statement)->byCreator($user)->count(51)->create(['snapshot_at' => Carbon::now()]);
+    $this->be($user, 'users')->get(\route('statements.history', ['statement' => $statement->getKey(), 'page' => 2]), $this->inertiaHeaders())->assertOk()->assertJsonCount(1, 'props.rows')->assertJsonPath('props.rows.0.id', $versions->firstOrFail()->getKey());
 });

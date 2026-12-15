@@ -3,6 +3,9 @@
         "name": "Teacha",
         "tagline": "Management System"
     },
+    "management": {
+        "invalid": "Check the selected item and date range."
+    },
     "nav": {
         "beta": "BETA",
         "section": {

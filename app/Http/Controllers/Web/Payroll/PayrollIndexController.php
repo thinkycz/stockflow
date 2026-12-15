@@ -19,11 +19,6 @@ use Thinkycz\LaravelCore\Support\Typer;
 class PayrollIndexController
 {
     /**
-     * Monthly payroll exposes one bounded aggregate report.
-     */
-    public const int TAKE = 1;
-
-    /**
      * Render the active store's payroll report.
      */
     public function __invoke(Request $request): Response

@@ -16,6 +16,7 @@ use App\Models\Worker;
 use App\Support\ActiveStoreResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 use Thinkycz\LaravelCore\Support\Resolver;
@@ -23,11 +24,6 @@ use Thinkycz\LaravelCore\Support\Typer;
 
 class ShiftIndexController
 {
-    /**
-     * One complete store month for both shifts and requests.
-     */
-    public const int TAKE = 1;
-
     /**
      * Render the shifts calendar for the active store and month.
      */
@@ -37,9 +33,13 @@ class ShiftIndexController
         $scopeUser = $user->resolveScopeUser();
         $store = ActiveStoreResolver::resolve($request, $user);
 
-        $now = \Illuminate\Support\Carbon::now();
+        $now = Carbon::now();
         $year = Typer::parseNullableInt($request->query('year')) ?? $now->year;
         $month = Typer::parseNullableInt($request->query('month')) ?? $now->month;
+        if ($month < 1 || $month > 12 || $year < 2000 || $year > 2100) {
+            $year = $now->year;
+            $month = $now->month;
+        }
 
         $shifts = [];
         $attendanceRatings = [];
@@ -52,7 +52,7 @@ class ShiftIndexController
             Shift::scopeForStore($query, $store->getKey());
             Shift::scopeForMonth($query, $year, $month);
             Shift::querySelect($query);
-            $query->orderBy('date')->orderBy('start_time');
+            $query->orderBy('date')->orderBy('start_time')->orderBy('id');
 
             $shiftModels = $query->get();
             foreach ($shiftModels as $shift) {

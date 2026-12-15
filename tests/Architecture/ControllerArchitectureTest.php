@@ -49,7 +49,7 @@ declare(strict_types=1);
     \expect(\is_dir(\base_path('app/Http/Controllers/Admin')))->toBeFalse();
 });
 
-\arch('database indexes declare TAKE while the file recipe library supports complete local lookup', function (): void {
+\arch('indexes declare page size or load a complete calendar month or local recipe library', function (): void {
     foreach (\arch_php_files(\base_path('app/Http/Controllers/Web')) as $file) {
         if (!\str_ends_with($file, 'IndexController.php')) {
             continue;
@@ -62,6 +62,16 @@ declare(strict_types=1);
             continue;
         }
 
-        \expect($contents)->toMatch('/public const int TAKE/');
+        if (\in_array(\basename($file), ['ShiftIndexController.php', 'SharedShiftIndexController.php', 'SharedShiftRequestIndexController.php'], true)) {
+            \expect($contents)->toContain('::scopeForMonth(')->not->toMatch('/->(take|limit)\\(/');
+
+            continue;
+        }
+        if (\in_array(\basename($file), ['AttendanceIndexController.php', 'IncomeExpenseIndexController.php', 'StatementIndexController.php', 'InventoryCountIndexController.php', 'PayrollIndexController.php'], true)) {
+            \expect($contents)->not->toMatch('/->(take|limit)\\(/');
+
+            continue;
+        }
+        \expect($contents)->toMatch('/public const int TAKE/')->toContain('self::TAKE');
     }
 });

@@ -159,3 +159,16 @@ use App\Models\StoreItem;
         ->assertJsonPath('props.movements.0.quantity_after', 1.25)
         ->assertJsonPath('props.movements.0.quantity_difference', -0.125);
 });
+
+\test('movement filters apply before pagination for tied timestamps', function (): void {
+    [$user, $store] = \createIsolatedUserWithWarehouse();
+    $item = Item::factory()->create(['user_id' => $user->getKey()]);
+    $movements = StockMovement::factory()->incoming()->count(51)->create(['user_id' => $user->getKey(), 'store_id' => $store->getKey(), 'created_at' => '2026-03-01 09:00:00']);
+    foreach ($movements as $movement) {
+        StockMovementItem::query()->create(['stock_movement_id' => $movement->getKey(), 'item_id' => $item->getKey(), 'quantity' => 0.125, 'total' => 1]);
+    }
+    $url = '/items/' . $item->getKey();
+    $this->be($user, 'users')->get($url . '?page=2&type=incoming&from=2026-03-01&to=2026-03-01', $this->inertiaHeaders())->assertOk()->assertJsonCount(1, 'props.movements')->assertJsonPath('props.movements.0.id', $movements->firstOrFail()->getKey());
+    $this->get($url . '?type=adjustment', $this->inertiaHeaders())->assertJsonPath('props.pagination.total', 0);
+    $this->get($url . '?from=2026-03-02', $this->inertiaHeaders())->assertJsonPath('props.pagination.total', 0);
+});

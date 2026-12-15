@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Web\Settings;
 
 use App\Models\OperationalDailyDigest;
 use App\Models\User;
+use App\Support\HistoryPagination;
 use Inertia\Inertia;
 use Inertia\Response;
 use Thinkycz\LaravelCore\Support\Typer;
@@ -13,7 +14,7 @@ use Thinkycz\LaravelCore\Support\Typer;
 class SlackDigestIndexController
 {
     /**
-     * Maximum retained daily digests shown in the archive.
+     * Daily digests per archive page.
      */
     public const int TAKE = 90;
 
@@ -23,14 +24,14 @@ class SlackDigestIndexController
     public function __invoke(): Response
     {
         $company = User::mustAuth();
-        $digests = OperationalDailyDigest::querySelect(OperationalDailyDigest::query())
+        $page = OperationalDailyDigest::querySelect(OperationalDailyDigest::query())
             ->where('company_user_id', $company->getKey())
             ->latest('digest_date')
-            ->limit(self::TAKE)
-            ->get();
+            ->orderByDesc('id')->paginate(self::TAKE);
 
         return Inertia::render('settings/slack-digests/Index', [
-            'digests' => $digests->map(static function (mixed $value): array {
+            'pagination' => HistoryPagination::metadata($page),
+            'digests' => $page->getCollection()->map(static function (mixed $value): array {
                 $digest = Typer::assertInstance($value, OperationalDailyDigest::class);
 
                 return [

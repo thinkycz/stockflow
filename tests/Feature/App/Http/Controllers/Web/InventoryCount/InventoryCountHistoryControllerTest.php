@@ -116,10 +116,11 @@ use Thinkycz\LaravelCore\Support\Typer;
 });
 
 \test('limited user without an assigned store is refused', function (): void {
-    $limited = Typer::assertInstance(
-        UserFactory::new()->createOne(),
-        User::class,
-    );
+    [$admin] = \createIsolatedUserWithWarehouse();
+    $store = Store::factory()->create(['user_id' => $admin->getKey()]);
+    $limited = UserFactory::new()->limited($store)->createOne();
+    // Simulate a stale principal without violating MySQL's persisted role constraint.
+    $limited->setAttribute('assigned_store_id', null);
 
     $this->actingAs($limited)
         ->get(\route('inventory-counts.history'))
@@ -142,4 +143,16 @@ use Thinkycz\LaravelCore\Support\Typer;
     $response->assertInertia(static fn($page) => $page
         ->has('rows', 1)
         ->where('rows.0.id', $closed->getKey()));
+});
+
+\test('inventory history validates date ranges and pages closed sessions', function (): void {
+    [$user, $store] = \createIsolatedUserWithWarehouse();
+    $url = '/inventory-counts/history?store_id=' . $store->getKey();
+    $this->be($user, 'users')->get($url . '&from=2026-06-02&to=2026-06-01')->assertUnprocessable();
+    $this->get($url . '&from=not-a-date')->assertUnprocessable();
+    [$other] = \createIsolatedUserWithWarehouse();
+    $foreign = Item::factory()->create(['user_id' => $other->getKey()]);
+    $this->get($url . '&item_id=' . $foreign->getKey(), $this->inertiaHeaders())->assertRedirect()->assertSessionHasErrors('item_id');
+    InventorySession::factory()->forStore($store)->byUser($user)->count(51)->create(['counted_at' => Carbon::now()]);
+    $this->get($url . '&page=2', $this->inertiaHeaders())->assertOk()->assertJsonCount(1, 'props.rows')->assertJsonPath('props.pagination.total', 51);
 });

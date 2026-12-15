@@ -20,14 +20,6 @@ use Inertia\Response;
 class InventoryCountIndexController
 {
     /**
-     * Page size hint required by the web index controller architecture test.
-     * The inventory page renders every catalog item in a single grid, so
-     * the list is bounded by the catalog size and pagination is not
-     * exposed in the UI.
-     */
-    public const int TAKE = 1000;
-
-    /**
      * Render the inventory editor for the active store.
      */
     public function __invoke(Request $request, InventorySessionService $service, InventoryReadService $readService): Response

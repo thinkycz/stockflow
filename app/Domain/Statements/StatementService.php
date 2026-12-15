@@ -14,6 +14,7 @@ use App\Models\StatementVersionDay;
 use App\Models\Store;
 use App\Models\User;
 use App\Support\CommissionRates;
+use App\Support\HistoryPagination;
 use App\Support\MarketplacePayout;
 use App\Support\OperationalActivityService;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -31,11 +32,6 @@ class StatementService
      * Business timezone used for daily statements.
      */
     public const string TIMEZONE = 'Europe/Prague';
-
-    /**
-     * Upper bound for the number of versions shown in history lists.
-     */
-    public const int HISTORY_LIMIT = 200;
 
     /**
      * Find an existing statement for the given store/month, or create a new one
@@ -242,17 +238,22 @@ class StatementService
      */
     public function historyForStatement(Statement $statement, int $limit): array
     {
+        return $this->historyPage($statement, $limit, 1)['rows'];
+    }
+
+    /**
+     * @return array{rows: list<array{id:int,snapshot_at:string,note:string|null,created_by:int|null,created_by_email:string|null,day_count:int}>,pagination:array<string,int>}
+     */
+    public function historyPage(Statement $statement, int $limit, int|null $pageNumber = null): array
+    {
         $query = StatementVersion::query();
         StatementVersion::scopeForUser($query, $statement->getUserId());
         StatementVersion::scopeForStatement($query, $statement);
         $query->withCount('days');
         $query->orderByDesc('snapshot_at');
         $query->orderByDesc('id');
-        $query->limit($limit);
-
-        /** @var \Illuminate\Database\Eloquent\Collection<int, StatementVersion> $versions */
-        $versions = $query->get();
-
+        $page = $query->paginate($limit, page: $pageNumber);
+        $versions = $page->getCollection();
         $creators = User::query()
             ->whereIn('id', $versions->pluck('created_by')->filter()->unique()->values()->all())
             ->get()
@@ -273,7 +274,7 @@ class StatementService
             ];
         }
 
-        return $rows;
+        return ['rows' => $rows, 'pagination' => HistoryPagination::metadata($page)];
     }
 
     /**

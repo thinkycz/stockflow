@@ -3,6 +3,9 @@
         "name": "Teacha",
         "tagline": "Management System"
     },
+    "management": {
+        "invalid": "Skontrolujte položku a rozsah dátumov."
+    },
     "nav": {
         "beta": "BETA",
         "section": {

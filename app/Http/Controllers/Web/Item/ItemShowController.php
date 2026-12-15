@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Web\Item;
 
+use App\Enums\StockMovementTypeEnum;
+use App\Http\Validation\InventoryCountValidity;
 use App\Models\Item;
 use App\Models\StockMovement;
 use App\Models\Store;
 use App\Models\StoreItem;
 use App\Models\User;
 use App\Support\ActiveStoreResolver;
+use App\Support\HistoryPagination;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Thinkycz\LaravelCore\Support\Typer;
 
 class ItemShowController
 {
@@ -29,7 +34,23 @@ class ItemShowController
 
         $item->loadMissing(['storeItems.store']);
 
+        $request->validate([
+            ...InventoryCountValidity::historyDates($request->filled('from')),
+            'type' => ['nullable', Rule::enum(StockMovementTypeEnum::class)],
+        ]);
         $movementsQuery = $item->stockMovements();
+        $from = Typer::parseNullableString($request->query('from'));
+        $to = Typer::parseNullableString($request->query('to'));
+        $type = Typer::parseNullableString($request->query('type'));
+        if ($from !== null) {
+            $movementsQuery->where('stock_movements.created_at', '>=', $from . ' 00:00:00');
+        }
+        if ($to !== null) {
+            $movementsQuery->where('stock_movements.created_at', '<=', $to . ' 23:59:59');
+        }
+        if ($type !== null) {
+            $movementsQuery->where('stock_movements.type', $type);
+        }
 
         $movementsQuery->select([
             'stock_movements.id',
@@ -42,10 +63,10 @@ class ItemShowController
             'stock_movements.created_at',
         ])->with(['store', 'sourceStore'])
             ->orderByDesc('stock_movements.created_at')
-            ->orderByDesc('stock_movements.id')
-            ->limit(50);
+            ->orderByDesc('stock_movements.id');
 
-        $movements = $movementsQuery->get()->map(static function (StockMovement $movement): array {
+        $page = $movementsQuery->paginate(50);
+        $movements = $page->getCollection()->map(static function (StockMovement $movement): array {
             return [
                 'id' => $movement->getKey(),
                 'number' => $movement->getNumber(),
@@ -86,6 +107,8 @@ class ItemShowController
             ],
             'store_quantities' => $storeQuantities,
             'movements' => $movements,
+            'filters' => ['from' => $from, 'to' => $to, 'type' => $type],
+            'pagination' => HistoryPagination::metadata($page),
             'active_store' => $activeStore instanceof Store
                 ? [
                     'id' => $activeStore->getKey(),

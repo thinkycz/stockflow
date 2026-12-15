@@ -34,6 +34,19 @@ class InventoryCountValidity
     }
 
     /**
+     * Shared day filters for inventory and item movement history.
+     *
+     * @return array{from:list<string>,to:list<string>}
+     */
+    public static function historyDates(bool $hasStart): array
+    {
+        return [
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', ...($hasStart ? ['after_or_equal:from'] : [])],
+        ];
+    }
+
+    /**
      * Store id validation rules (an active owned store).
      */
     public function storeId(): Validity

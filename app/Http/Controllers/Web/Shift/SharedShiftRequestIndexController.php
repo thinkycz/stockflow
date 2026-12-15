@@ -17,8 +17,6 @@ use Thinkycz\LaravelCore\Support\Typer;
 
 class SharedShiftRequestIndexController
 {
-    public const int TAKE = 1000;
-
     /**
      * Render the public shift-request calendar.
      */
@@ -57,7 +55,7 @@ class SharedShiftRequestIndexController
             ShiftRequest::scopeForWorker($shiftRequestQuery, $selectedWorker->getKey());
             ShiftRequest::scopeForMonth($shiftRequestQuery, $year, $month);
             ShiftRequest::querySelect($shiftRequestQuery);
-            $shiftRequests = $shiftRequestQuery->orderBy('date')->take(self::TAKE)->get()
+            $shiftRequests = $shiftRequestQuery->orderBy('date')->orderBy('id')->get()
                 ->map(static fn(ShiftRequest $shiftRequest): array => self::shiftRequestData($shiftRequest))
                 ->all();
         }

@@ -20,11 +20,6 @@ class IncomeExpenseIndexController
     use ResolvesFinancialReportContext;
 
     /**
-     * Monthly reports never expose an unbounded list.
-     */
-    public const int TAKE = 1;
-
-    /**
      * Render the active store's monthly financial report.
      */
     public function __invoke(Request $request): Response

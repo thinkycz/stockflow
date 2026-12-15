@@ -13,14 +13,6 @@ use Inertia\Response;
 class StatementHistoryController
 {
     /**
-     * Page size hint required by the web index controller architecture test.
-     *
-     * The history is bounded by `StatementService::HISTORY_LIMIT`; pagination
-     * is not exposed.
-     */
-    public const int TAKE = StatementService::HISTORY_LIMIT;
-
-    /**
      * Render the version history page for a single statement.
      *
      * Statements are owned by the admin; a limited user only gets access
@@ -60,7 +52,7 @@ class StatementHistoryController
                 'year' => $statementModel->getYear(),
                 'month' => $statementModel->getMonth(),
             ],
-            'rows' => $service->historyForStatement($statementModel, self::TAKE),
+            ...$service->historyPage($statementModel, 50),
             'filters' => [
                 'store_id' => $store->getKey(),
                 'year' => $statementModel->getYear(),

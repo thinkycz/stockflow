@@ -19,11 +19,6 @@ use Thinkycz\LaravelCore\Support\Typer;
 class SharedShiftIndexController
 {
     /**
-     * Maximum shifts returned for one calendar month.
-     */
-    public const int TAKE = 1000;
-
-    /**
      * Render a store's public read-only shift calendar.
      */
     public function __invoke(Request $request, string $token): Response
@@ -37,6 +32,10 @@ class SharedShiftIndexController
         $now = Carbon::now();
         $year = Typer::parseNullableInt($request->query('year')) ?? $now->year;
         $month = Typer::parseNullableInt($request->query('month')) ?? $now->month;
+        if ($month < 1 || $month > 12 || $year < 2000 || $year > 2100) {
+            $year = $now->year;
+            $month = $now->month;
+        }
 
         $workerQuery = Worker::query();
         Worker::scopeForUser($workerQuery, $store->getUserId());
@@ -56,9 +55,7 @@ class SharedShiftIndexController
         Shift::scopeForStore($shiftQuery, $store->getKey());
         Shift::scopeForMonth($shiftQuery, $year, $month);
         Shift::querySelect($shiftQuery);
-        $shiftQuery->orderBy('date')->orderBy('start_time');
-
-        $shiftModels = $shiftQuery->take(self::TAKE)->get();
+        $shiftModels = $shiftQuery->orderBy('date')->orderBy('start_time')->orderBy('id')->get();
         $owner = User::query()->whereKey($store->getUserId())->first();
         if (!$owner instanceof User) {
             \abort(404);

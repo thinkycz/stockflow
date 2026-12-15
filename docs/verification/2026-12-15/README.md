@@ -33,7 +33,7 @@ The SQLite fixture includes 1,000 items and 10,000 movement lines. These are sam
 | Store comparison  |      67 |    111.1 |
 | Exceptions        |      10 |      3.3 |
 
-The comparison took about 7.24 seconds on SQLite before indexing movement lines by movement ID. MySQL already used its foreign-key index according to EXPLAIN. The migration checks for an existing index first. A separate 32-worker fixture exposed 38 attendance queries. Batching breaks brought that case within the 15-query limit.
+The comparison took about 7.24 seconds on SQLite before indexing movement lines by movement ID. MySQL already used its foreign-key index according to EXPLAIN. Only the SQLite connection loads the lookup migration in `database/sqlite-migrations`. It checks for an existing index first. Production MySQL needs no schema change for this release. A separate 32-worker fixture exposed 38 attendance queries. Batching breaks brought that case within the 15-query limit.
 
 The variance page receives the full selected and previous months’ rows and shows 50 at a time. Comparison computes two periods per location. Monitor response size and latency with larger months and more locations.
 
@@ -44,4 +44,4 @@ The built JavaScript grew from 1,923,243 to 1,953,657 bytes. The app entry was 7
 - `make verify-restore` passed. It starts a private MySQL server, migrates a blank schema, writes a synthetic receipt, dumps and restores into a second schema, compares ordered dumps and checks the joined item and movement line for quantity 0.125 and value 1.54. It removes its temporary server and data on exit. This requires local MySQL server and client tools.
 - An SQLite upgrade rehearsal preserved a pre-existing fractional movement and its value. The index was present after migration and the foreign key check returned no violations.
 - Before a production release, verify an actual backup in isolation. Record the previous revision and matching assets. Apply `php artisan migrate --force` through the release workflow, deploy matching assets, restart workers and run the live queue checks. Confirm the role restrictions, totals and links above.
-- To roll back application changes, restore the previous release and assets together and restart workers. The additive index is compatible with the previous version. If removal is necessary, review the migration batch first. The down method targets only the named lookup index.
+- To roll back application changes, restore the previous release and assets together and restart workers. The additive index is compatible with the previous version. If removal is necessary, review the migration batch first. The SQLite down method targets only the named lookup index.

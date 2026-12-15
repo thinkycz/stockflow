@@ -8,6 +8,11 @@ use App\Models\Store;
 use App\Models\Worker;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Thinkycz\LaravelCore\Support\Resolver;
+
+\test('movement lines have a lookup index for their parent movement', function (): void {
+    \expect(Resolver::resolveSchemaBuilder()->hasIndex('stock_movement_items', ['stock_movement_id']))->toBeTrue();
+});
 
 \test(
     'management query budgets hold with a thousand items and ten thousand movement lines',

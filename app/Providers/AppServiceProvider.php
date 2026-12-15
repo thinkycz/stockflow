@@ -27,5 +27,11 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Bootstrap any application services.
      */
-    public function boot(): void {}
+    public function boot(): void
+    {
+        // MySQL already indexes the movement foreign key. SQLite needs an explicit index.
+        if (Config::inject()->assertString('database.default') === 'sqlite') {
+            $this->loadMigrationsFrom(\database_path('sqlite-migrations'));
+        }
+    }
 }
